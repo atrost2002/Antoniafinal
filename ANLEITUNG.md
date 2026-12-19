@@ -56,4 +56,6 @@ RECHNUNGSTOOL_PASSWORD=vibe-test-2026 python3 -m uvicorn app:app --port 8000 --h
 
 - Änderungen: `git add -A && git commit -m "..." && git push` (landet in `main`)
 - Größere Änderungen: `git checkout -b feature/<name>`
+
+
 - Tests: `cd Rechnungsprüfungstool && python3 -m pytest tests/ -q`
