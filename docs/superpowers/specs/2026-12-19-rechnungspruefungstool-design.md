@@ -1,101 +1,147 @@
-# Design: Rechnungsprüfungstool (Insolvenzberatung)
+# Design: Rechnungsprüfungstool (Insolvenzberatung) — v2
 
 - **Datum:** 2026-12-19
-- **Status:** Von Nutzer freigegeben (Design-Review am 2026-12-19), Spec zum Review
+- **Status:** v2 nach nachträglicher Anforderungsklärung; Spec zum Review
 - **Projektordner:** `Rechnungsprüfungstool/`
 
 ## 1. Zweck
 
-Lokale Web-App für die Insolvenzberatung: Pro Projekt (Insolvenzverfahren) werden
-Rechnungen (PDF oder Bild) hochgeladen. Ein KI-Modell liest die Rechnungsdaten aus,
-das Tool sortiert jede Rechnung anhand ihres **Leistungsdatums** in Zeiträume ein
-(Ampel rot/gelb/grün), der Berater geht jede Rechnung einzeln durch, bestätigt oder
-korrigiert die KI-Vorschläge, und am Ende wird alles als Excel-Datei exportiert.
+Lokale Web-App für die Insolvenzberatung. Pro **Projekt** (Insolvenzverfahren) werden
+**Zahlläufe** angelegt; in einen Zahllauf werden Rechnungen als einzelne PDFs oder als
+Sammel-PDF hochgeladen. Ein KI-Modell liest jede Rechnung (alle Seiten inkl. Anhänge)
+aus, das Tool sortiert sie anhand des **Leistungsdatums/-zeitraums** per Ampel ein
+(rot/gelb/grün), berechnet eine **taggenaue Abgrenzung des Rechnungsbetrags**, der
+Berater reviewt jede Rechnung einzeln, und am Ende wird pro Zahllauf eine Excel-Datei
+exportiert. Zahlläufe bleiben dauerhaft gespeichert und abrufbar (Nachvollziehbarkeit
+im Verfahrensverlauf).
 
-## 2. Funktionale Anforderungen
+## 2. Domänenmodell
 
-1. **Projektverwaltung:** Projekt anlegen mit Name, Datum der Insolvenzantragsstellung
-   (Pflicht) und optional Datum der Verfahrenseröffnung. Projektliste als Startseite.
-2. **Upload:** Pro Projekt können eine oder mehrere Rechnungen als PDF oder Bild
-   hochgeladen werden (Mehrfachauswahl möglich).
-3. **Automatische Extraktion (KI):** Aus jedem Dokument werden ausgelesen:
-   Rechnungsnummer, Rechnungsdatum, Leistungsdatum, Gesamtbetrag, abgegrenzter Betrag
-   (falls vorhanden). Ausgabe als strukturiertes JSON.
-4. **Automatische Prüfung:** Einordnung des Leistungsdatums in einen von drei Zeiträumen
-   und Vergabe einer Ampel:
-   - **rot:** Leistungsdatum vor dem Tag der Antragsstellung (anfechtungsrelevant)
-   - **gelb:** Leistungsdatum zwischen Antragsstellung und Eröffnung (kritisch zu prüfen)
-   - **grün:** Leistungsdatum ab Eröffnung
-   - Ist kein Eröffnungsdatum hinterlegt, entfällt die gelbe Stufe (Grenze nur am Antragstag).
-   - Pro Rechnung wird eine kurze KI-Anmerkung erzeugt (z. B. „Leistungsdatum liegt 14 Tage
-     vor Antragstellung — Anfechtungsrisiko prüfen").
-5. **Review (manueller Durchlauf):** Gesamtliste aller Rechnungen eines Projekts
-   („Zahlungslauf") mit Ampel und KI-Anmerkung. Jede Rechnung kann einzeln geöffnet,
-   vom Berater **bestätigt** oder **korrigiert** werden (Korrektur der extrahierten
-   Felder). Status pro Rechnung: `offen` → `bestätigt` / `korrigiert`.
-6. **Export:** Excel-Datei (.xlsx) pro Projekt mit einer Zeile pro Rechnung:
-   Rechnungsnummer, Rechnungsdatum, Leistungsdatum, Gesamtbetrag, abgegrenzter Betrag,
-   Zeitraum, Ampel, KI-Anmerkung, Review-Status, ggf. Berater-Korrektur.
-7. **Manuelle Nachfassung:** Dokumente, die die KI nicht lesen kann, erhalten den
-   Status „manuelle Prüfung"; der Berater trägt die Werte von Hand ein.
+**Projekt → Zahllauf → Rechnung** (Hierarchie, 1:n:1).
 
-## 3. Datenmodell (SQLite)
+- `projekt`: id, name, datum_antragsstellung (Pflicht), datum_eroeffnung (optional), created_at
+- `zahllauf`: id, projekt_id (FK), name/bezeichnung, typ (einzelne_pdfs | sammel_pdf), created_at
+- `rechnung`: id, zahllauf_id (FK), dateiname, seitenanzahl, upload_am,
+  rechnungsnummer, rechnungsdatum, leistungsdatum_text (Originalangabe),
+  leistungs_start, leistungs_ende, leistungstage_gesamt, leistungstage_vor_stichtag,
+  gesamtbetrag, betrag_insolvenzforderung, betrag_zahhlbar, ampel (rot/gelb/gruen),
+  ki_anmerkung, status (offen/bestaetigt/korrigiert/manuelle_pruefung),
+  korrektur_json (nullable), reviewed_am
 
-- `projekt`: id, name, datum_antragsstellung (DATE, Pflicht), datum_eroeffnung (DATE, optional), created_at
-- `rechnung`: id, projekt_id (FK), dateiname, upload_am, rechnungsnummer, rechnungsdatum,
-  leistungsdatum, gesamtbetrag, abgegrenzter_betrag, zeitraum (rot/gelb/gruen), ampel,
-  ki_anmerkung, status (offen/bestaetigt/korrigiert/manuelle_pruefung), korrektur_json (nullable), reviewed_am
+## 3. Funktionale Anforderungen
 
-## 4. Architektur
+1. **Projektverwaltung:** Projekt anlegen mit Name, Datum Antragsstellung (Pflicht),
+   optional Datum Eröffnung. Startseite = Projektliste.
+2. **Zahlläufe:** Pro Projekt beliebig viele Zahlläufe anlegen (Name + Typ).
+   Zahlläufe sind persistent und jederzeit wieder abrufbar.
+3. **Upload:** Pro Zahllauf entweder mehrere einzelne PDFs (jede Datei = **eine**
+   Rechnung inkl. Anhänge wie Lieferscheine/Mailanhänge) oder ein Sammel-PDF, das
+   das Tool automatisch in Einzelrechnungen splittet (Rechnungsgrenzen erkennen).
+4. **Automatische Extraktion (KI, alle Seiten):** Aus jedem PDF werden **alle Seiten**
+   gescannt (inkl. Anhänge). Ausgelesen werden: Rechnungsnummer, Rechnungsdatum,
+   Leistungsdatum/-zeitraum (Originaltext), Gesamtbetrag. Siehe Abschnitt 6.
+5. **Automatische Prüfung:** Einordnung des Leistungsdatums/-zeitraums per Ampel
+   (Abschnitt 4) + taggenaue Abgrenzung des Betrags (Abschnitt 5) + KI-Anmerkung.
+6. **Übersicht vor der Review:** Pro Zahllauf gruppierte Übersicht: grün (eindeutig
+   zuordenbar, im aktuellen Verfahrenszeitraum), gelb (zu prüfen/unsicher), rot
+   (eindeutig Insolvenzforderung — darf nicht bezahlt werden).
+7. **Review:** Gesamtliste aller Rechnungen eines Zahllaufs; jede Rechnung einzeln
+   öffnen, KI-Werte **bestätigen** oder **korrigieren**; Status setzen.
+8. **Export:** Excel (.xlsx) pro Zahllauf mit allen Feldern inkl. Abgrenzung, Ampel,
+   KI-Anmerkung, Review-Status (Spalten siehe Abschnitt 7).
+9. **Manuelle Nachfassung:** Nicht lesbare/widersprüchliche Dokumente → Status
+   „manuelle Prüfung" (gelb), Berater trägt Werte von Hand ein.
 
-**Ansatz A (gewählt):** FastAPI-Monolith, serverseitiges Rendering mit Jinja2-Templates,
-SQLite als Datei-Datenbank. Eine App, ein Repo, lokaler Betrieb ohne Login.
+## 4. Ampel-Logik (vom aktuellen Tag aus)
 
-Abgelehnte Alternativen: FastAPI + React (Overkill für den Review-Workflow),
-Streamlit/Gradio (Export und Korrektur-Tabelle umständlicher).
+Maßgeblicher Stichtag **S** = Eröffnungsdatum, falls gesetzt, sonst Antragsstellungsdatum.
+Der **aktuelle Verfahrenszeitraum** = [S, heute]. "Heute" ist jeweils der Tag der Prüfung.
 
-## 5. Workflow
+- **grün:** Leistungsdatum/-zeitraum eindeutig zuordenbar und vollständig in [S, heute]
+  → eindeutig dem laufenden Verfahren zuordenbar.
+- **rot:** Leistungsdatum/-zeitraum liegt nicht im Insolvenz-Zeitraum (komplett vor S,
+  oder gemischter Zeitraum, der auch Tage vor S enthält) → eindeutige Insolvenzforderung,
+  **darf nicht bezahlt werden**. Bei gemischtem Zeitraum bleibt die Rechnung rot, die
+  Abgrenzung (Abschnitt 5) ist ein zusätzlicher Vorschlag.
+- **gelb:** unsicher / nicht eindeutig zuordenbar (Prüffall): kein oder widersprüchliches
+  Leistungsdatum, Datum in der Zukunft, KI unsicher, Widerspruch zwischen Rechnung und
+  Anhang (z. B. Mail bestätigt abweichendes Lieferdatum). Jede gelbe Markierung enthält
+  einen konkreten KI-Hinweis, worauf sich die Anmerkung/Einschätzung bezieht.
 
-Projekt anlegen → Rechnungen hochladen (Mehrfach-Upload) → automatische Extraktion
-(Mistral Vision, JSON-Schema) → automatische Zeitraum-Prüfung + Ampel + Anmerkung →
-Review-Ansicht: Berater bestätigt/korrigiert jede Rechnung einzeln → Excel-Export.
+## 5. Taggenaue Abgrenzung des Rechnungsbetrags
 
-## 6. Extraktion (KI)
+Leistungszeitraum L wird in Kalendertage umgerechnet:
+- Datumsspanne „TT.MM.JJJJ–TT.MM.JJJJ" → inkl. Endtag
+- „Oktober 2026" → alle Kalendertage des Monats (31)
+- Kalenderwoche → Mo–So; Quartal „Q4 2026" → 01.10.–31.12.2026; Jahr → 365/366 Tage
+- Einzelleistung „am TT.MM.JJJJ" / „sofort" → 1 Tag
 
-- Mistral Vision liest die erste Seite eines PDFs bzw. das Bild.
-- Prompt fordert strikt strukturiertes JSON gemäß festem Schema (Felder siehe Datenmodell).
-- Unsichere/fehlende Felder werden als `null` markiert und landen im Review als
-  „manuelle Prüfung".
-- Der Mistral-API-Key wird aus der Umgebung gelesen (bestehende Vibe-Konfiguration
-  `~/.vibe/.env` bzw. Umgebungsvariable `MISTRAL_API_KEY`) und niemals ins Repo geschrieben.
+Berechnung mit Stichtag S:
+- `n_gesamt` = Tage in L; `n_pre` = Tage in L, die **vor** S liegen
+- `betrag_insolvenzforderung` = round(gesamtbetrag × n_pre / n_gesamt, 2) — darf nicht gezahlt werden
+- `betrag_zahhlbar` = gesamtbetrag − betrag_insolvenzforderung
 
-## 7. Projektstruktur
+**Beispiel:** Antragstellung 09.10.2026, Leistungszeitraum 01.10.–31.10.2026 (31 Tage).
+8 Tage (01.–08.10.) liegen vor S → Betrag ÷ 31 × 8 = Insolvenzforderung; Rest zahlbar.
+Rechnung bleibt rot mit Abgrenzungsvorschlag.
+
+## 6. Extraktionslogik (KI)
+
+- **Alle Seiten** eines PDFs scannen (Rechnung + Anhänge wie Lieferscheine, Mails).
+- Zuerst auf Seite 1 nach **Leistungsdatum/-zeitraum** suchen; gleichrangig:
+  Lieferdatum, Zeitpunkt etc. (meint meist dasselbe).
+- Steht „Lieferdatum entspricht Rechnungsdatum" → Rechnungsdatum = Leistungsdatum.
+- **Stempel und handschriftliche Ergänzungen** mit auslesen (Vision-Modell).
+- Leistungsnachweise: enthaltene Daten, die auf das Leistungsdatum rückschließen lassen, auswerten.
+- **Widersprüche** zwischen Rechnung und Anhang (z. B. Anhang bestätigt abweichendes
+  Lieferdatum) → Ampel gelb + KI-Anmerkung, die den Widerspruch konkret benennt.
+- Ausgabe als strukturiertes JSON; unsichere Felder = null → „manuelle Prüfung".
+- Mistral-API-Key aus Umgebung (`MISTRAL_API_KEY` / `~/.vibe/.env`), nie im Repo.
+
+## 7. Excel-Export (pro Zahllauf, .xlsx via openpyxl)
+
+Spalten: Rechnungsnr., Rechnungsdatum, Leistungsdatum (Originaltext), Leistungsstart,
+Leistungsende, Leistungstage gesamt, Tage vor Stichtag, Gesamtbetrag,
+Betrag Insolvenzforderung, Betrag zahlbar, Ampel, KI-Anmerkung, Review-Status,
+Berater-Korrektur/Kommentar, Dateiname, Upload-Zeitpunkt.
+
+## 8. Architektur
+
+**FastAPI-Monolith + SQLite + Jinja2-Templates** (serverseitiges Rendering), lokal,
+ohne Login. Alternativen (React-Frontend, Streamlit) verworfen: Overkill bzw. Export/
+Korrektur umständlicher.
+
+## 9. Projektstruktur
 
 ```
 Rechnungsprüfungstool/
-├── app.py            # FastAPI-App, Routen, Upload, Review, Export-Download
-├── db.py             # SQLite-Zugriff, Schema, CRUD
-├── extraction.py     # Mistral-Vision-Aufruf, JSON-Extraktion
-├── pruefung.py       # Zeitraum-/Ampel-Logik, KI-Anmerkung
+├── app.py            # FastAPI: Routen, Upload, Review, Export-Download
+├── db.py             # SQLite: Schema + CRUD (projekt, zahllauf, rechnung)
+├── extraction.py     # Mistral-Vision: alle Seiten scannen, JSON-Extraktion, Splitting
+├── pruefung.py       # Ampel-Logik + taggenaue Abgrenzung + KI-Anmerkung
 ├── export.py         # Excel-Export (openpyxl)
-├── templates/        # Jinja2: projektliste, projekt_detail, review, upload
+├── templates/        # Jinja2: projektliste, projekt_detail, zahllauf_detail, review, upload
 ├── static/           # CSS
-├── uploads/          # hochgeladene Originaldateien (git-ignored)
+├── uploads/          # Originaldateien (git-ignored)
 └── requirements.txt
 ```
 
-## 8. Annahmen und Nicht-Ziele
+## 10. Annahmen und Nicht-Ziele
 
-- Nur lokaler Betrieb (localhost), **kein Login**, keine Mehrbenutzerfähigkeit.
-- Alle Daten bleiben lokal (SQLite + `uploads/`); nichts wird an externe Server gesendet
-  außer der Dokumenten-Auszug an die Mistral-API zur Extraktion.
+- Nur lokaler Betrieb (localhost), kein Login, keine Mehrbenutzerfähigkeit.
+- Daten lokal (SQLite + `uploads/`); externe Übertragung nur der Dokumentseiten an die
+  Mistral-API zur Extraktion.
 - Kein öffentliches Deployment in dieser Version.
-- API-Keys und Secrets bleiben in `~/.vibe/.env` und werden nicht committet.
-- Excel-Export via `openpyxl`; PDF-Uploads werden seitenweise an die Vision-API gegeben.
+- API-Keys bleiben in `~/.vibe/.env`, nicht im Repo.
+- Zahlläufe und Rechnungen werden **nicht gelöscht**, nur ergänzt (Nachvollziehbarkeit).
 
-## 9. Erfolgskriterien
+## 11. Erfolgskriterien
 
-- Projekt anlegen, Rechnungen hochladen, KI-Werte erscheinen korrekt in der Review-Tabelle.
-- Ampel und Zeitraum stimmen mit den Projektdaten (Antrag/Eröffnung) überein.
-- Berater kann pro Rechnung Werte korrigieren und Status setzen.
-- Excel-Export enthält alle geforderten Spalten und ist in Excel/LibreOffice öffnenbar.
+- Projekt → Zahllauf anlegen, einzelne PDFs und Sammel-PDF hochladen (Sammel-PDF wird
+  korrekt in Einzelrechnungen gesplittet).
+- KI liest Rechnungsnr., Daten, Beträge aus allen Seiten inkl. Anhänge; Widersprüche
+  werden gelb markiert mit konkretem Hinweis.
+- Ampel + Abgrenzung stimmen mit Beispielrechnung (09.10.2026, „Oktober 2026") überein.
+- Übersicht gruppiert grün/gelb/rot korrekt; Review erlaubt Bestätigen/Korrigieren.
+- Excel-Export enthält alle Spalten und ist in Excel/LibreOffice öffnenbar.
+- Zahlläufe bleiben nach Neustart der App abrufbar.
