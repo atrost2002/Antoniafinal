@@ -51,6 +51,11 @@ im Verfahrensverlauf).
    KI-Anmerkung, Review-Status (Spalten siehe Abschnitt 7).
 9. **Manuelle Nachfassung:** Nicht lesbare/widersprüchliche Dokumente → Status
    „manuelle Prüfung" (gelb), Berater trägt Werte von Hand ein.
+10. **Zugangsschutz:** Die App ist über den freigegebenen Port des GitHub Codespaces
+    von außen erreichbar (github.com/codespaces → Codespace → Ports). Zugriff nur mit
+    Passwort (HTTP-Basic-Auth). Passwort aus Umgebungsvariable `RECHNUNGSTOOL_PASSWORD`;
+    ohne gesetzte Variable wird beim Start einmalig ein Passwort generiert und im
+    Terminal ausgegeben.
 
 ## 4. Ampel-Logik (vom aktuellen Tag aus)
 
@@ -129,10 +134,11 @@ Rechnungsprüfungstool/
 
 ## 10. Annahmen und Nicht-Ziele
 
-- Nur lokaler Betrieb (localhost), kein Login, keine Mehrbenutzerfähigkeit.
+- Betrieb lokal im Codespace (localhost), zusätzlich über den freigegebenen
+  Codespaces-Port erreichbar — immer mit Passwortschutz (Abschnitt 3, Punkt 10).
+  Keine Mehrbenutzerverwaltung, ein gemeinsames Passwort.
 - Daten lokal (SQLite + `uploads/`); externe Übertragung nur der Dokumentseiten an die
   Mistral-API zur Extraktion.
-- Kein öffentliches Deployment in dieser Version.
 - API-Keys bleiben in `~/.vibe/.env`, nicht im Repo.
 - Zahlläufe und Rechnungen werden **nicht gelöscht**, nur ergänzt (Nachvollziehbarkeit).
 
