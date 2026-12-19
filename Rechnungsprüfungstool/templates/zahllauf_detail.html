@@ -10,9 +10,9 @@
   {% for farbe in ["rot", "gelb", "gruen"] %}
   <tr>
     <td><span class="ampel ampel-{{ farbe }}">{{ farbe }}</span></td>
-    <td>{{ uebersicht[farbe]|length }}</td>
-    <td>{{ "%.2f"|format(uebersicht[farbe]|sum(attribute='gesamtbetrag') or 0) }} €</td>
-    <td>{{ "%.2f"|format(uebersicht[farbe]|sum(attribute='betrag_insolvenzforderung') or 0) }} €</td>
+    <td>{{ summen[farbe].anzahl }}</td>
+    <td>{{ "%.2f"|format(summen[farbe].gesamt) }} €</td>
+    <td>{{ "%.2f"|format(summen[farbe].insolvenz) }} €</td>
   </tr>
   {% endfor %}
 </table>

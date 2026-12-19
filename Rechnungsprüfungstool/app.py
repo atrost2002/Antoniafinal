@@ -122,8 +122,16 @@ def zahllauf_detail(request: Request, zid: int, auth=Depends(check_auth)):
     uebersicht = {"rot": [], "gelb": [], "gruen": []}
     for r in rechnungen:
         uebersicht.setdefault(r.get("ampel") or "gelb", []).append(r)
-    return templates.TemplateResponse(request, "zahllauf_detail.html", { "projekt": projekt, "zahllauf": z,
-        "rechnungen": rechnungen, "uebersicht": uebersicht})
+
+    def _sum(liste, attr):
+        return round(sum((r.get(attr) or 0) for r in liste), 2)
+
+    summen = {f: {"anzahl": len(l), "gesamt": _sum(l, "gesamtbetrag"),
+                  "insolvenz": _sum(l, "betrag_insolvenzforderung")}
+              for f, l in uebersicht.items()}
+    return templates.TemplateResponse(request, "zahllauf_detail.html", {
+        "request": request, "projekt": projekt, "zahllauf": z,
+        "rechnungen": rechnungen, "uebersicht": uebersicht, "summen": summen})
 
 
 @app.post("/zahllauf/{zid}/upload")

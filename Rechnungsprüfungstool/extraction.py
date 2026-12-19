@@ -6,6 +6,7 @@ Der API-Key kommt aus MISTRAL_API_KEY (Env) oder ~/.vibe/.env und wird nie gelog
 import base64
 import json
 import os
+import re
 
 import pymupdf
 
@@ -35,6 +36,8 @@ Gib NUR ein JSON-Objekt zurueck:
 """
 
 BILD_EXT = {".png", ".jpg", ".jpeg", ".webp", ".tif", ".tiff", ".bmp"}
+
+VISION_MODEL = os.environ.get("MISTRAL_VISION_MODEL", "mistral-large-latest")
 
 
 def _load_api_key():
@@ -74,7 +77,7 @@ def _vision_json(prompt, images, seitenindex, vision_fn=None, client=None):
     """Ein Vision-Call; gibt geparstes JSON-dict zurück. vision_fn für Tests."""
     if vision_fn is not None:
         return vision_fn(prompt, images, seitenindex)
-    from mistralai import Mistral
+    from mistralai.client import Mistral
     if client is None:
         client = Mistral(api_key=_load_api_key())
     content = [{"type": "text", "text": prompt}]
@@ -82,11 +85,21 @@ def _vision_json(prompt, images, seitenindex, vision_fn=None, client=None):
         content.append({"type": "image_url",
                         "image_url": {"url": f"data:image/png;base64,{img}"}})
     resp = client.chat.complete(
-        model="pixtral-large-latest",
+        model=VISION_MODEL,
         messages=[{"role": "user", "content": content}],
         response_format={"type": "json_object"},
     )
-    return json.loads(resp.choices[0].message.content)
+    raw = resp.choices[0].message.content
+    if isinstance(raw, list):  # SDK v3: content ist eine Liste von Chunks
+        text = "".join(c.get("text", "") if isinstance(c, dict) else getattr(c, "text", "") for c in raw)
+    else:
+        text = raw or ""
+    text = text.strip()
+    if text.startswith("```"):
+        text = re.sub(r"^```[a-z]*\n?", "", text)
+        text = re.sub(r"\n?```$", "", text)
+    m = re.search(r"\{.*\}", text, re.S)
+    return json.loads(m.group(0) if m else text)
 
 
 def extract_file(path, vision_fn=None, client=None):
