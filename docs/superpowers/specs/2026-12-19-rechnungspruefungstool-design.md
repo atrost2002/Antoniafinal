@@ -77,13 +77,14 @@ Leistungszeitraum L wird in Kalendertage umgerechnet:
 - Einzelleistung „am TT.MM.JJJJ" / „sofort" → 1 Tag
 
 Berechnung mit Stichtag S:
-- `n_gesamt` = Tage in L; `n_pre` = Tage in L, die **vor** S liegen
+- `n_gesamt` = Tage in L; `n_pre` = Tage in L, die **vor** S liegen; `n_im_zeitraum` = n_gesamt − n_pre
 - `betrag_insolvenzforderung` = round(gesamtbetrag × n_pre / n_gesamt, 2) — darf nicht gezahlt werden
-- `betrag_zahhlbar` = gesamtbetrag − betrag_insolvenzforderung
+- `betrag_zahhlbar` = gesamtbetrag − betrag_insolvenzforderung (= gesamtbetrag × n_im_zeitraum / n_gesamt)
 
-**Beispiel:** Antragstellung 09.10.2026, Leistungszeitraum 01.10.–31.10.2026 (31 Tage).
-8 Tage (01.–08.10.) liegen vor S → Betrag ÷ 31 × 8 = Insolvenzforderung; Rest zahlbar.
-Rechnung bleibt rot mit Abgrenzungsvorschlag.
+**Beispiel:** Antragstellung 09.10.2026, Leistungszeitraum 01.10.–31.10.2026 (n_gesamt = 31 Tage).
+- Insolvenzforderung (vor S): 01.–08.10. = **8 Tage** → Betrag × 8/31 = `betrag_insolvenzforderung`
+- Zahlbarer Anteil (im Verfahrenszeitraum ab S): 09.–31.10. = **23 Tage** → Betrag × 23/31 = `betrag_zahhlbar`
+- Rechnung bleibt rot mit Abgrenzungsvorschlag (beide Beträge werden ausgewiesen).
 
 ## 6. Extraktionslogik (KI)
 
