@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Projekt: {{ projekt.name }}</h1>
+<p>Antragsstellung: {{ projekt.datum_antragsstellung }} · Eröffnung: {{ projekt.datum_eroeffnung or "–" }}</p>
+<h2>Zahlläufe</h2>
+<table>
+  <tr><th>Name</th><th>Typ</th><th>Angelegt</th><th></th></tr>
+  {% for z in zahllaeufe %}
+  <tr><td>{{ z.name }}</td><td>{{ z.typ }}</td><td>{{ z.created_at }}</td>
+      <td><a href="/zahllauf/{{ z.id }}">öffnen</a></td></tr>
+  {% endfor %}
+</table>
+<h2>Zahllauf anlegen</h2>
+<form method="post" action="/projekt/{{ projekt.id }}/zahllaeufe">
+  <label>Name <input name="name" required></label>
+  <label>Typ <select name="typ">
+    <option value="einzelne_pdfs">einzelne PDFs (1 Datei = 1 Rechnung inkl. Anhänge)</option>
+    <option value="sammel_pdf">Sammel-PDF (wird automatisch gesplittet)</option>
+  </select></label>
+  <button type="submit">Anlegen</button>
+</form>
+{% endblock %}

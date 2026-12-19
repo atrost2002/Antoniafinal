@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Rechnung reviewen: {{ r.dateiname }}</h1>
+<p>Zahllauf: <a href="/zahllauf/{{ zahllauf.id }}">{{ zahllauf.name }}</a></p>
+{% if r.ki_anmerkung %}<p class="hinweis"><strong>KI-Anmerkung:</strong> {{ r.ki_anmerkung }}</p>{% endif %}
+<form method="post" action="/rechnung/{{ r.id }}/review">
+  <label>Rechnungsnummer <input name="rechnungsnummer" value="{{ r.rechnungsnummer or '' }}"></label>
+  <label>Rechnungsdatum <input name="rechnungsdatum" value="{{ r.rechnungsdatum or '' }}" placeholder="JJJJ-MM-TT"></label>
+  <label>Leistungsdatum/-zeitraum (Text) <input name="leistungsdatum_text" value="{{ r.leistungsdatum_text or '' }}"></label>
+  <label>Gesamtbetrag <input name="gesamtbetrag" value="{{ r.gesamtbetrag if r.gesamtbetrag is not none else '' }}"></label>
+  <label>Ampel
+    <select name="ampel">
+      {% for f in ["rot", "gelb", "gruen"] %}
+      <option value="{{ f }}" {% if r.ampel == f %}selected{% endif %}>{{ f }}</option>
+      {% endfor %}
+    </select></label>
+  <label>Status
+    <select name="status">
+      {% for s in ["offen", "bestaetigt", "korrigiert", "manuelle_pruefung"] %}
+      <option value="{{ s }}" {% if r.status == s %}selected{% endif %}>{{ s }}</option>
+      {% endfor %}
+    </select></label>
+  <label>KI-Anmerkung <textarea name="ki_anmerkung" rows="3">{{ r.ki_anmerkung or '' }}</textarea></label>
+  <p>Abgrenzung: {{ r.leistungstage_vor_stichtag or 0 }} von {{ r.leistungstage_gesamt or 0 }} Tagen vor Stichtag ·
+     Insolvenzforderung: {{ "%.2f"|format(r.betrag_insolvenzforderung or 0) }} € ·
+     zahlbar: {{ "%.2f"|format(r.betrag_zahhlbar or 0) }} €</p>
+  <button type="submit">Speichern</button>
+</form>
+{% endblock %}

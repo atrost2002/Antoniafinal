@@ -1,0 +1,191 @@
+"""Rechnungsprüfungstool — FastAPI-App (lokal + Codespaces-Port, Basic Auth)."""
+import os
+import secrets
+import shutil
+from datetime import date
+
+from fastapi import Depends, FastAPI, File, Form, Request, UploadFile
+from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
+from fastapi.security import HTTPBasic, HTTPBasicCredentials
+from fastapi.staticfiles import StaticFiles
+from fastapi.templating import Jinja2Templates
+
+import db
+import export as export_mod
+import pruefung
+from extraction import extract_file
+
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+UPLOAD_DIR = os.path.join(BASE_DIR, "uploads")
+os.makedirs(UPLOAD_DIR, exist_ok=True)
+
+_password = os.environ.get("RECHNUNGSTOOL_PASSWORD")
+if not _password:
+    _password = secrets.token_urlsafe(12)
+    print(f"[Rechnungspruefungstool] RECHNUNGSTOOL_PASSWORD nicht gesetzt - "
+          f"Einmal-Passwort: {_password}")
+PASSWORD = _password
+
+security = HTTPBasic()
+app = FastAPI(title="Rechnungsprüfungstool")
+templates = Jinja2Templates(directory=os.path.join(BASE_DIR, "templates"))
+app.mount("/static", StaticFiles(directory=os.path.join(BASE_DIR, "static")), name="static")
+
+db.init_db()
+
+
+def check_auth(creds: HTTPBasicCredentials = Depends(security)):
+    if not secrets.compare_digest(creds.password, PASSWORD):
+        from fastapi import HTTPException
+        raise HTTPException(status_code=401, detail="Unauthorized",
+                            headers={"WWW-Authenticate": "Basic"})
+
+
+def _iso(d):
+    return d.isoformat() if d else None
+
+
+def pruefe_rechnung(projekt, f):
+    """KI-Felder + Projektstichtag -> ampel, abgrenzung, anmerkung, datumswerte."""
+    heute = date.today()
+    st = pruefung.stichtag(projekt)
+    start = ende = None
+    parsed = pruefung.parse_leistungszeitraum(
+        f.get("leistungsdatum_text"), f.get("rechnungsdatum"), heute)
+    if parsed:
+        start, ende = parsed
+    elif f.get("leistungs_start") and f.get("leistungs_ende"):
+        try:
+            start = date.fromisoformat(f["leistungs_start"])
+            ende = date.fromisoformat(f["leistungs_ende"])
+        except ValueError:
+            start = ende = None
+    unsicher = bool(f.get("unsicher")) or start is None or ende is None
+    betrag = f.get("gesamtbetrag") or 0.0
+    if start and ende:
+        ab = pruefung.abgrenzung(betrag, start, ende, st)
+    else:
+        ab = {"n_gesamt": None, "n_pre": None, "n_im_zeitraum": None,
+              "betrag_insolvenzforderung": None, "betrag_zahhlbar": None}
+    farbe = pruefung.ampel(start, ende, st, heute, unsicher)
+    hinweis = f.get("anmerkung") or ""
+    if f.get("widerspruch"):
+        hinweis = (hinweis + " " if hinweis else "") + f"Widerspruch: {f['widerspruch']}"
+    anm = pruefung.anmerkung(farbe, hinweis, st)
+    return {
+        "seitenanzahl": f.get("seitenanzahl"),
+        "rechnungsnummer": f.get("rechnungsnummer"),
+        "rechnungsdatum": f.get("rechnungsdatum"),
+        "leistungsdatum_text": f.get("leistungsdatum_text"),
+        "leistungs_start": _iso(start), "leistungs_ende": _iso(ende),
+        "leistungstage_gesamt": ab["n_gesamt"],
+        "leistungstage_vor_stichtag": ab["n_pre"],
+        "gesamtbetrag": betrag,
+        "betrag_insolvenzforderung": ab["betrag_insolvenzforderung"],
+        "betrag_zahhlbar": ab["betrag_zahhlbar"],
+        "ampel": farbe,
+        "ki_anmerkung": anm,
+    }
+
+
+@app.get("/", response_class=HTMLResponse)
+def projektliste(request: Request, auth=Depends(check_auth)):
+    return templates.TemplateResponse(request, "projekte.html", { "projekte": db.list_projekte()})
+
+
+@app.post("/projekte")
+def projekt_anlegen(name: str = Form(...), antrag: str = Form(...),
+                     eroeffnung: str = Form(""), auth=Depends(check_auth)):
+    db.create_projekt(name, antrag, eroeffnung or None)
+    return RedirectResponse("/", status_code=303)
+
+
+@app.get("/projekt/{pid}", response_class=HTMLResponse)
+def projekt_detail(request: Request, pid: int, auth=Depends(check_auth)):
+    projekt = db.get_projekt(pid)
+    return templates.TemplateResponse(request, "projekt_detail.html", { "projekt": projekt,
+        "zahllaeufe": db.list_zahllaeufe(pid)})
+
+
+@app.post("/projekt/{pid}/zahllaeufe")
+def zahllauf_anlegen(pid: int, name: str = Form(...), typ: str = Form(...),
+                     auth=Depends(check_auth)):
+    db.create_zahllauf(pid, name, typ)
+    return RedirectResponse(f"/projekt/{pid}", status_code=303)
+
+
+@app.get("/zahllauf/{zid}", response_class=HTMLResponse)
+def zahllauf_detail(request: Request, zid: int, auth=Depends(check_auth)):
+    z = db.get_zahllauf(zid)
+    projekt = db.get_projekt(z["projekt_id"])
+    rechnungen = db.list_rechnungen(zid)
+    uebersicht = {"rot": [], "gelb": [], "gruen": []}
+    for r in rechnungen:
+        uebersicht.setdefault(r.get("ampel") or "gelb", []).append(r)
+    return templates.TemplateResponse(request, "zahllauf_detail.html", { "projekt": projekt, "zahllauf": z,
+        "rechnungen": rechnungen, "uebersicht": uebersicht})
+
+
+@app.post("/zahllauf/{zid}/upload")
+async def upload(zid: int, files: list[UploadFile] = File(...),
+                 auth=Depends(check_auth)):
+    ziel_dir = os.path.join(UPLOAD_DIR, str(zid))
+    os.makedirs(ziel_dir, exist_ok=True)
+    z = db.get_zahllauf(zid)
+    projekt = db.get_projekt(z["projekt_id"])
+    for uf in files:
+        path = os.path.join(ziel_dir, uf.filename)
+        with open(path, "wb") as f:
+            shutil.copyfileobj(uf.file, f)
+        try:
+            extrahiert = extract_file(path)
+        except Exception as e:
+            extrahiert = [{"unsicher": True, "anmerkung":
+                           f"Manuelle Pruefung noetig: Datei nicht lesbar ({type(e).__name__})."}]
+        for f in extrahiert:
+            felder = pruefe_rechnung(projekt, f)
+            felder["status"] = "manuelle_pruefung" if f.get("unsicher") else "offen"
+            db.insert_rechnung(zid, uf.filename, felder)
+    return RedirectResponse(f"/zahllauf/{zid}", status_code=303)
+
+
+@app.get("/rechnung/{rid}", response_class=HTMLResponse)
+def rechnung_detail(request: Request, rid: int, auth=Depends(check_auth)):
+    r = db.get_rechnung(rid)
+    z = db.get_zahllauf(r["zahllauf_id"])
+    return templates.TemplateResponse(request, "rechnung_detail.html", { "r": r, "zahllauf": z})
+
+
+@app.post("/rechnung/{rid}/review")
+def review(rid: int, status: str = Form(...),
+           rechnungsnummer: str = Form(""), rechnungsdatum: str = Form(""),
+           leistungsdatum_text: str = Form(""), gesamtbetrag: str = Form(""),
+           ampel: str = Form(""), ki_anmerkung: str = Form(""),
+           auth=Depends(check_auth)):
+    r = db.get_rechnung(rid)
+    betrag = None
+    try:
+        betrag = float(gesamtbetrag.replace(",", ".")) if gesamtbetrag else None
+    except ValueError:
+        betrag = None
+    felder = {
+        "rechnungsnummer": rechnungsnummer or None,
+        "rechnungsdatum": rechnungsdatum or None,
+        "leistungsdatum_text": leistungsdatum_text or None,
+        "gesamtbetrag": betrag,
+        "ampel": ampel or None,
+        "ki_anmerkung": ki_anmerkung or None,
+    }
+    db.update_review(rid, status, korrektur=felder, felder=felder)
+    return RedirectResponse(f"/zahllauf/{r['zahllauf_id']}", status_code=303)
+
+
+@app.get("/zahllauf/{zid}/export.xlsx")
+def export_xlsx(zid: int, auth=Depends(check_auth)):
+    z = db.get_zahllauf(zid)
+    projekt = db.get_projekt(z["projekt_id"])
+    rechnungen = db.list_rechnungen(zid)
+    out = os.path.join(UPLOAD_DIR, f"export_zahllauf_{zid}.xlsx")
+    export_mod.export_zahllauf_xlsx(rechnungen, projekt, z, out)
+    return FileResponse(out, media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                        filename=f"{z['name'] or 'zahllauf'}.xlsx")

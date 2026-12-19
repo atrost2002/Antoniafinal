@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Zahllauf: {{ zahllauf.name }}</h1>
+<p>Projekt: <a href="/projekt/{{ projekt.id }}">{{ projekt.name }}</a>
+   (Antrag: {{ projekt.datum_antragsstellung }}{% if projekt.datum_eroeffnung %}, Eröffnung: {{ projekt.datum_eroeffnung }}{% endif %})</p>
+
+<h2>Übersicht</h2>
+<table>
+  <tr><th> Ampel </th><th>Anzahl</th><th>Summe gesamt</th><th>davon Insolvenzforderung</th></tr>
+  {% for farbe in ["rot", "gelb", "gruen"] %}
+  <tr>
+    <td><span class="ampel ampel-{{ farbe }}">{{ farbe }}</span></td>
+    <td>{{ uebersicht[farbe]|length }}</td>
+    <td>{{ "%.2f"|format(uebersicht[farbe]|sum(attribute='gesamtbetrag') or 0) }} €</td>
+    <td>{{ "%.2f"|format(uebersicht[farbe]|sum(attribute='betrag_insolvenzforderung') or 0) }} €</td>
+  </tr>
+  {% endfor %}
+</table>
+<p><a href="/zahllauf/{{ zahllauf.id }}/export.xlsx">Excel-Export herunterladen</a></p>
+
+<h2>Rechnungen hochladen</h2>
+<form method="post" action="/zahllauf/{{ zahllauf.id }}/upload" enctype="multipart/form-data">
+  <input type="file" name="files" accept=".pdf,.png,.jpg,.jpeg,.webp,.tif" multiple required>
+  <button type="submit">Hochladen &amp; prüfen</button>
+</form>
+
+<h2>Rechnungen ({{ rechnungen|length }})</h2>
+<table>
+  <tr><th>Datei</th><th>Rechnungsnr.</th><th>Leistungsdatum/-zeitraum</th><th>Gesamtbetrag</th>
+      <th>Insolvenzford.</th><th>zahlbar</th><th>Ampel</th><th>Status</th><th></th></tr>
+  {% for r in rechnungen %}
+  <tr>
+    <td>{{ r.dateiname }} (S. {{ r.seitenanzahl or "?" }})</td>
+    <td>{{ r.rechnungsnummer or "–" }}</td>
+    <td>{{ r.leistungsdatum_text or "–" }}</td>
+    <td>{{ "%.2f"|format(r.gesamtbetrag or 0) }} €</td>
+    <td>{{ "%.2f"|format(r.betrag_insolvenzforderung or 0) }} €</td>
+    <td>{{ "%.2f"|format(r.betrag_zahhlbar or 0) }} €</td>
+    <td><span class="ampel ampel-{{ r.ampel }}">{{ r.ampel }}</span></td>
+    <td>{{ r.status }}</td>
+    <td><a href="/rechnung/{{ r.id }}">review</a></td>
+  </tr>
+  {% endfor %}
+</table>
+{% endblock %}

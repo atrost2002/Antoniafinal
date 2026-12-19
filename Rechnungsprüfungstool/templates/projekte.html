@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Projekte (Insolvenzverfahren)</h1>
+<table>
+  <tr><th>Name</th><th>Antragsstellung</th><th>Eröffnung</th><th></th></tr>
+  {% for p in projekte %}
+  <tr>
+    <td>{{ p.name }}</td><td>{{ p.datum_antragsstellung }}</td><td>{{ p.datum_eroeffnung or "–" }}</td>
+    <td><a href="/projekt/{{ p.id }}">öffnen</a></td>
+  </tr>
+  {% endfor %}
+</table>
+<h2>Projekt anlegen</h2>
+<form method="post" action="/projekte">
+  <label>Name <input name="name" required></label>
+  <label>Datum Antragsstellung <input type="date" name="antrag" required></label>
+  <label>Datum Eröffnung (optional) <input type="date" name="eroeffnung"></label>
+  <button type="submit">Anlegen</button>
+</form>
+{% endblock %}
