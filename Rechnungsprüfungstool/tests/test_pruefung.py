@@ -1,0 +1,80 @@
+import sys, os
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+from datetime import date
+from pruefung import (parse_leistungszeitraum, tage_inkl, abgrenzung, ampel,
+                     stichtag, anmerkung)
+
+HEUTE = date(2026, 12, 19)
+
+
+def test_parse_spannne():
+    s, e = parse_leistungszeitraum("01.10.2026-31.10.2026", None, HEUTE)
+    assert (s, e) == (date(2026, 10, 1), date(2026, 10, 31))
+    s, e = parse_leistungszeitraum("01.10.2026 – 31.10.2026", None, HEUTE)
+    assert (s, e) == (date(2026, 10, 1), date(2026, 10, 31))
+
+
+def test_parse_monat_oktober_2026():
+    s, e = parse_leistungszeitraum("Oktober 2026", None, HEUTE)
+    assert (s, e) == (date(2026, 10, 1), date(2026, 10, 31))
+    assert tage_inkl(s, e) == 31
+
+
+def test_parse_kw_quartal_jahr():
+    s, e = parse_leistungszeitraum("KW 42 2026", None, HEUTE)
+    assert tage_inkl(s, e) == 7
+    assert s == date.fromisocalendar(2026, 42, 1)
+    s, e = parse_leistungszeitraum("Q4 2026", None, HEUTE)
+    assert (s, e) == (date(2026, 10, 1), date(2026, 12, 31))
+    s, e = parse_leistungszeitraum("2026", None, HEUTE)
+    assert tage_inkl(s, e) == 365  # 2026 ist kein Schaltjahr
+
+
+def test_parse_einzeltag_und_sofort():
+    s, e = parse_leistungszeitraum("am 15.10.2026", None, HEUTE)
+    assert s == e == date(2026, 10, 15) and tage_inkl(s, e) == 1
+    s, e = parse_leistungszeitraum("sofort", "2026-10-05", HEUTE)
+    assert s == e == date(2026, 10, 5)
+
+
+def test_parse_unbekannt_gibt_none():
+    assert parse_leistungszeitraum("bald irgendwann", None, HEUTE) is None
+
+
+def test_abgrenzung_spec_beispiel():
+    # Antrag 09.10.2026, Zeitraum Oktober 2026 = 31 Tage; 8 Tage vor Antrag, 23 danach
+    st = date(2026, 10, 9)
+    a = abgrenzung(3100.0, date(2026, 10, 1), date(2026, 10, 31), st)
+    assert a["n_gesamt"] == 31
+    assert a["n_pre"] == 8
+    assert a["n_im_zeitraum"] == 23
+    assert a["betrag_insolvenzforderung"] == round(3100.0 * 8 / 31, 2)  # 800.00
+    assert a["betrag_zahhlbar"] == round(3100.0 - 800.0, 2)                # 2300.00
+
+
+def test_abgrenzung_komplett_vor_stichtag():
+    st = date(2026, 10, 9)
+    a = abgrenzung(1000.0, date(2026, 9, 1), date(2026, 9, 30), st)
+    assert a["n_pre"] == 30 and a["betrag_insolvenzforderung"] == 1000.0 and a["betrag_zahhlbar"] == 0.0
+
+
+def test_ampel_regeln():
+    st = date(2026, 10, 9)
+    assert ampel(date(2026, 9, 1), date(2026, 9, 30), st, HEUTE) == "rot"       # komplett vor Antrag
+    assert ampel(date(2026, 10, 1), date(2026, 10, 31), st, HEUTE) == "rot"      # gemischt -> rot
+    assert ampel(date(2026, 10, 9), date(2026, 10, 31), st, HEUTE) == "gruen"   # ab Antrag bis heute
+    assert ampel(date(2026, 12, 1), date(2026, 12, 19), st, HEUTE) == "gruen"   # heute inkl.
+    assert ampel(date(2026, 10, 1), date(2026, 10, 8), st, HEUTE, unsicher=True) == "gelb"
+    assert ampel(date(2027, 1, 1), date(2027, 1, 31), st, HEUTE) == "gelb"       # Zukunft
+    assert ampel(None, None, st, HEUTE) == "gelb"                               # nicht zuordenbar
+
+
+def test_stichtag_eroeffnung_vorrang():
+    assert stichtag({"datum_antragsstellung": "2026-10-09", "datum_eroeffnung": "2026-11-15"}) == date(2026, 11, 15)
+    assert stichtag({"datum_antragsstellung": "2026-10-09", "datum_eroeffnung": None}) == date(2026, 10, 9)
+
+
+def test_anmerkung_enthaelt_hinweis():
+    txt = anmerkung("gelb", "Widerspruch: Anhang-Mail bestaetigt Lieferdatum 05.10.2026, Rechnung nennt 01.10.2026", date(2026, 10, 9))
+    assert "Prueffall" in txt and "Widerspruch" in txt
