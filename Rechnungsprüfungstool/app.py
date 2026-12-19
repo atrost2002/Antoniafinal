@@ -69,6 +69,13 @@ def pruefe_rechnung(projekt, f):
               "betrag_insolvenzforderung": None, "betrag_zahhlbar": None}
     farbe = pruefung.ampel(start, ende, st, heute, unsicher)
     hinweis = f.get("anmerkung") or ""
+    text = (f.get("leistungsdatum_text") or "").lower()
+    aus_anhang = start is not None and (
+        not f.get("leistungsdatum_text")
+        or any(w in text for w in ("lieferschein", "stempel", "handschrift", "wareneingang", "anhang")))
+    if aus_anhang:
+        hinweis = ("Kein Leistungsdatum auf der Rechnung selbst; Leistungsdatum aus "
+                   "Lieferschein/Stempel/Anhang uebernommen. " + hinweis).strip()
     if f.get("widerspruch"):
         hinweis = (hinweis + " " if hinweis else "") + f"Widerspruch: {f['widerspruch']}"
     hinweis = hinweis[:200]
@@ -93,7 +100,14 @@ def pruefe_rechnung(projekt, f):
 def projektliste(request: Request, auth=Depends(check_auth)):
     projekte = db.list_projekte()
     for p in projekte:
-        p["anzahl_zahllaeufe"] = len(db.list_zahllaeufe(p["id"]))
+        p["zahllaeufe"] = []
+        for z in db.list_zahllaeufe(p["id"]):
+            recs = db.list_rechnungen(z["id"])
+            p["zahllaeufe"].append({
+                "id": z["id"], "name": z["name"], "anzahl": len(recs),
+                "summe_freigegeben": round(sum(r.get("gesamtbetrag") or 0 for r in recs if r.get("status") == "freigegeben"), 2),
+                "summe_nicht_freigegeben": round(sum(r.get("gesamtbetrag") or 0 for r in recs if r.get("status") != "freigegeben"), 2),
+            })
     return templates.TemplateResponse(request, "projekte.html", {
         "request": request, "projekte": projekte})
 
@@ -101,8 +115,8 @@ def projektliste(request: Request, auth=Depends(check_auth)):
 @app.post("/projekte")
 def projekt_anlegen(name: str = Form(...), antrag: str = Form(...),
                      eroeffnung: str = Form(""), auth=Depends(check_auth)):
-    db.create_projekt(name, antrag, eroeffnung or None)
-    return RedirectResponse("/", status_code=303)
+    pid = db.create_projekt(name, antrag, eroeffnung or None)
+    return RedirectResponse(f"/projekt/{pid}", status_code=303)
 
 
 @app.get("/projekt/{pid}", response_class=HTMLResponse)
@@ -123,8 +137,8 @@ def projekt_detail(request: Request, pid: int, auth=Depends(check_auth)):
 @app.post("/projekt/{pid}/zahllaeufe")
 def zahllauf_anlegen(pid: int, name: str = Form(...), typ: str = Form(...),
                      auth=Depends(check_auth)):
-    db.create_zahllauf(pid, name, typ)
-    return RedirectResponse(f"/projekt/{pid}", status_code=303)
+    zid = db.create_zahllauf(pid, name, typ)
+    return RedirectResponse(f"/zahllauf/{zid}", status_code=303)
 
 
 @app.get("/zahllauf/{zid}", response_class=HTMLResponse)
@@ -218,7 +232,7 @@ async def upload(zid: int, files: list[UploadFile] = File(...), auth=Depends(che
 
 
 @app.get("/zahllauf/{zid}/dateien", response_class=HTMLResponse)
-def dateien(request: Request, zid: int, ampel: str = "alle", auth=Depends(check_auth)):
+def dateien(request: Request, zid: int, ampel: str = "alle", rid: int | None = None, auth=Depends(check_auth)):
     z = db.get_zahllauf(zid)
     projekt = db.get_projekt(z["projekt_id"])
     rechnungen = db.list_rechnungen(zid)
@@ -232,9 +246,12 @@ def dateien(request: Request, zid: int, ampel: str = "alle", auth=Depends(check_
     else:
         gefiltert = rechnungen
         ampel = "alle"
+    selected = db.get_rechnung(rid) if rid else (gefiltert[0] if gefiltert else None)
+    in_arbeit = counts.get("in_verarbeitung", 0) > 0
     return templates.TemplateResponse(request, "dateien.html", {
         "request": request, "projekt": projekt, "zahllauf": z,
-        "rechnungen": gefiltert, "ampel": ampel, "counts": counts})
+        "rechnungen": gefiltert, "ampel": ampel, "counts": counts,
+        "selected": selected, "in_arbeit": in_arbeit})
 
 
 @app.get("/rechnung/{rid}/datei")
@@ -243,13 +260,17 @@ def rechnung_datei(rid: int, auth=Depends(check_auth)):
     path = os.path.join(UPLOAD_DIR, str(r["zahllauf_id"]), r["dateiname"])
     ext = os.path.splitext(r["dateiname"])[1].lower()
     media = "application/pdf" if ext == ".pdf" else "image/*"
-    return FileResponse(path, media_type=media, filename=r["dateiname"])
+    return FileResponse(path, media_type=media, filename=r["dateiname"],
+                        content_disposition_type="inline")
 
 
 @app.post("/rechnung/{rid}/freigeben")
 def freigeben(rid: int, auth=Depends(check_auth)):
     r = db.get_rechnung(rid)
-    db.update_review(rid, "freigegeben")
+    felder = {}
+    if r.get("ampel") == "gelb":
+        felder["ampel"] = "gruen"  # gelb + freigegeben -> gruen
+    db.update_review(rid, "freigegeben", felder=felder or None)
     return RedirectResponse(f"/zahllauf/{r['zahllauf_id']}/dateien", status_code=303)
 
 

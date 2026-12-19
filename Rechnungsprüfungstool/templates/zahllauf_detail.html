@@ -1,10 +1,12 @@
 {% extends "base.html" %}
+{% block head %}{% if summen.in_verarbeitung.anzahl > 0 %}<meta http-equiv="refresh" content="5">{% endif %}{% endblock %}
 {% block content %}
 <h1>Zahllauf: {{ zahllauf.name }}</h1>
 <p>Projekt: <a href="/projekt/{{ projekt.id }}">{{ projekt.name }}</a>
-   (Antrag: {{ projekt.datum_antragsstellung }}{% if projekt.datum_eroeffnung %}, Eröffnung: {{ projekt.datum_eroeffnung }}{% endif %})</p>
+   (Beschluss vorläufiges Verfahren: {{ projekt.datum_antragsstellung }}{% if projekt.datum_eroeffnung %}, Beschluss eröffnetes Verfahren: {{ projekt.datum_eroeffnung }}{% endif %})</p>
 
 <h2>Übersicht</h2>
+{% if summen.in_verarbeitung.anzahl > 0 %}<p class="meta"><em>Seite lädt alle 5 s neu, bis die KI fertig ist…</em></p>{% endif %}
 <table>
   <tr><th> Ampel </th><th>Anzahl</th><th>Summe gesamt</th><th>davon Insolvenzforderung</th></tr>
   {% for farbe in ["rot", "gelb", "gruen", "in_verarbeitung"] %}
@@ -16,6 +18,13 @@
   </tr>
   {% endfor %}
 </table>
+<div class="legende">
+  <strong>Legende:</strong>
+  <span class="ampel ampel-rot">rot</span> Insolvenzforderung — Leistungsdatum vor Stichtag (ggf. taggenaue Abgrenzung), darf nicht gezahlt werden
+  · <span class="ampel ampel-gelb">gelb</span> Prüffall — nicht eindeutig zuordenbar
+  · <span class="ampel ampel-gruen">grün</span> eindeutig laufendes Verfahren (ab Stichtag bis heute)
+  · <span class="ampel ampel-in_verarbeitung">in Verarbeitung</span> KI liest die Datei gerade
+</div>
 <p>
   <a class="btn" href="/zahllauf/{{ zahllauf.id }}/dateien">Dateien durchklicken &amp; prüfen</a>
   {% if ungeprueft > 0 %}
@@ -25,19 +34,12 @@
   {% endif %}
 </p>
 
-<div class="legende">
-  <strong>Legende:</strong>
-  <span class="ampel ampel-rot">rot</span> Insolvenzforderung — Leistungsdatum vor Stichtag (ggf. taggenaue Abgrenzung), darf nicht gezahlt werden
-  · <span class="ampel ampel-gelb">gelb</span> Prüffall — nicht eindeutig zuordenbar
-  · <span class="ampel ampel-gruen">grün</span> eindeutig laufendes Verfahren (ab Stichtag bis heute)
-  · <span class="ampel ampel-in_verarbeitung">in Verarbeitung</span> KI liest die Datei gerade
-</div>
-
 <h2>Rechnungen hochladen</h2>
 <form method="post" action="/zahllauf/{{ zahllauf.id }}/upload" enctype="multipart/form-data">
   <input type="file" name="files" accept=".pdf,.png,.jpg,.jpeg,.webp,.tif" multiple required>
-  <button type="submit">Hochladen &amp; prüfen</button>
+  <button type="submit">Hochladen</button>
 </form>
+<p class="meta">Danach Dateien prüfen &amp; freigeben: <a href="/zahllauf/{{ zahllauf.id }}/dateien">Datei-Ansicht</a></p>
 
 <h2>Rechnungen ({{ rechnungen|length }})</h2>
 <table>

@@ -1,13 +1,23 @@
 {% extends "base.html" %}
 {% block content %}
-<h1>Projekte (Insolvenzverfahren)</h1>
+<h1>Projekte</h1>
 {% if projekte %}
-<div class="karten">
+<div class="karten karten-gross">
   {% for p in projekte %}
-  <a class="karte" href="/projekt/{{ p.id }}">
+  <a class="karte karte-gross" href="/projekt/{{ p.id }}">
     <h3>{{ p.name }}</h3>
-    <p class="meta">Antrag: {{ p.datum_antragsstellung }} · Eröffnung: {{ p.datum_eroeffnung or "–" }}</p>
-    <span class="badge">{{ p.anzahl_zahllaeufe }} Zahlläufe</span>
+    <p class="meta">Datum (Beschluss vorläufiges Verfahren): <strong>{{ p.datum_antragsstellung }}</strong><br>
+       Datum (Beschluss eröffnetes Verfahren): <strong>{{ p.datum_eroeffnung or "–" }}</strong></p>
+    {% if p.zahllaeufe %}
+    <div class="zl-vorschau">
+      <p class="meta"><strong>Zahlläufe:</strong></p>
+      {% for z in p.zahllaeufe %}
+      <p class="meta">• {{ z.name }} ({{ z.anzahl }} Rechnungen) —
+        freigegeben: {{ "%.2f"|format(z.summe_freigegeben) }} €,
+        nicht freigegeben: {{ "%.2f"|format(z.summe_nicht_freigegeben) }} €</p>
+      {% endfor %}
+    </div>
+    {% endif %}
   </a>
   {% endfor %}
 </div>
@@ -18,8 +28,8 @@
 <h2>Projekt anlegen</h2>
 <form method="post" action="/projekte" class="form-karte">
   <label>Name <input name="name" required placeholder="z. B. Insolvenz Müller GmbH"></label>
-  <label>Datum Antragsstellung <input type="date" name="antrag" required></label>
-  <label>Datum Eröffnung (optional) <input type="date" name="eroeffnung"></label>
-  <button type="submit">Anlegen</button>
+  <label>Datum (Beschluss vorläufiges Verfahren) <input type="date" name="antrag" required></label>
+  <label>Datum (Beschluss eröffnetes Verfahren) (optional) <input type="date" name="eroeffnung"></label>
+  <button type="submit">Anlegen &amp; öffnen</button>
 </form>
 {% endblock %}

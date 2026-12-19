@@ -14,6 +14,19 @@ button { padding: 8px 16px; background: #1f2937; color: #fff; border: 0; border-
 .ampel-gruen { background: #c6efce; color: #006100; }
 .ampel-in_verarbeitung { background: #e5e7eb; color: #374151; }
 .karten { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 16px; margin: 16px 0; }
+.karten-gross { grid-template-columns: repeat(auto-fill, minmax(420px, 1fr)); }
+.karte-gross { padding: 22px; }
+.karte-gross h3 { font-size: 20px; }
+.zl-vorschau { border-top: 1px solid #eee; margin-top: 8px; padding-top: 6px; }
+.dateien-layout { display: grid; grid-template-columns: 360px 1fr; gap: 16px; align-items: start; }
+.datei-eintrag { display: block; background: #fff; border: 1px solid #ddd; border-radius: 6px; padding: 8px 10px; margin-bottom: 6px; text-decoration: none; color: inherit; font-size: 13px; }
+.datei-eintrag.aktiv { outline: 2px solid #1f2937; }
+.datei-eintrag .ampel { margin-left: 6px; }
+.datei-eintrag .badge { margin-left: 6px; }
+.datei-eintrag .meta { display: block; color: #6b7280; }
+.detail-kopf { font-size: 15px; }
+.detail-tabelle { width: 100%; margin: 10px 0; }
+.detail-tabelle th { width: 220px; }
 .karte { background: #fff; border: 1px solid #ddd; border-radius: 8px; padding: 16px; text-decoration: none; color: inherit; display: block; box-shadow: 0 1px 2px rgba(0,0,0,.05); }
 .karte:hover { border-color: #1f2937; box-shadow: 0 2px 6px rgba(0,0,0,.1); }
 .karte h3 { margin: 0 0 8px; font-size: 17px; }

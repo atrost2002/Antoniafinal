@@ -114,7 +114,7 @@ def create_zahllauf(projekt_id, name, typ, path=None):
 
 def list_zahllaeufe(projekt_id, path=None):
     with _conn(path) as c:
-        return _rows(c, "SELECT * FROM zahllauf WHERE projekt_id=? ORDER BY id", (projekt_id,))
+        return _rows(c, "SELECT * FROM zahllauf WHERE projekt_id=? ORDER BY id DESC", (projekt_id,))
 
 
 def get_zahllauf(zid, path=None):
@@ -136,7 +136,7 @@ def insert_rechnung(zahllauf_id, dateiname, felder, path=None):
 
 def list_rechnungen(zahllauf_id, path=None):
     with _conn(path) as c:
-        return _rows(c, "SELECT * FROM rechnung WHERE zahllauf_id=? ORDER BY id", (zahllauf_id,))
+        return _rows(c, "SELECT * FROM rechnung WHERE zahllauf_id=? ORDER BY id DESC", (zahllauf_id,))
 
 
 def get_rechnung(rid, path=None):
