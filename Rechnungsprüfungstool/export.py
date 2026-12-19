@@ -1,4 +1,5 @@
-"""Excel-Export pro Zahllauf (openpyxl): nach Ampel gruppiert, farbig, mit Summen."""
+"""Excel-Export pro Zahllauf: Übersicht (2 Spalten: freigegeben / nicht freigegeben)
+plus Detailblätter pro Gruppe, nach Ampel gruppiert und farbig."""
 import json
 from datetime import date
 
@@ -10,31 +11,20 @@ SPALTEN = [
     "Rechnungsnummer", "Rechnungsdatum", "Leistungsdatum (Originaltext)",
     "Leistungsstart", "Leistungsende", "Leistungstage gesamt", "Tage vor Stichtag",
     "Gesamtbetrag", "Betrag Insolvenzforderung", "Betrag zahlbar",
-    "Ampel", "KI-Anmerkung", "Review-Status", "Berater-Korrektur",
+    "Ampel", "Anmerkung", "Review-Status", "Berater-Korrektur",
     "Dateiname", "Upload-Zeitpunkt",
 ]
 
 AMPEL_REIHENFOLGE = ["rot", "gelb", "gruen", "in_verarbeitung"]
 
-AMPEL_FARBEN = {
-    "rot": "FFC7CE",
-    "gelb": "FFEB9C",
-    "gruen": "C6EFCE",
-    "in_verarbeitung": "E5E7EB",
-}
-AMPEL_FARBEN_HELL = {
-    "rot": "FDE8EA",
-    "gelb": "FFF7DC",
-    "gruen": "E8F6E9",
-    "in_verarbeitung": "F3F4F6",
-}
+AMPEL_FARBEN = {"rot": "FFC7CE", "gelb": "FFEB9C", "gruen": "C6EFCE", "in_verarbeitung": "E5E7EB"}
+AMPEL_FARBEN_HELL = {"rot": "FDE8EA", "gelb": "FFF7DC", "gruen": "E8F6E9", "in_verarbeitung": "F3F4F6"}
 AMPEL_LABEL = {
     "rot": "ROT - Insolvenzforderung (nicht zahlen)",
     "gelb": "GELB - Prueffall / nicht eindeutig zuordenbar",
     "gruen": "GRUEN - laufendes Verfahren (ab Stichtag)",
     "in_verarbeitung": "IN VERARBEITUNG",
 }
-
 BETRAG_SPALTEN = {"Gesamtbetrag", "Betrag Insolvenzforderung", "Betrag zahlbar"}
 
 
@@ -53,32 +43,26 @@ def _korrektur_text(r):
     return ""
 
 
-def export_zahllauf_xlsx(rechnungen, projekt, zahllauf, out_path):
-    wb = Workbook()
-    ws = wb.active
-    ws.title = (zahllauf.get("name") or "Zahllauf")[:31]
-
+def _detailblatt(wb, titel, rechnungen, projekt, zahllauf):
+    ws = wb.create_sheet(titel[:31])
     ws.append(["Projekt", projekt.get("name", "")])
+    ws.append(["Zahllauf", zahllauf.get("name", "")])
     ws.append(["Antragsstellung", projekt.get("datum_antragsstellung", "")])
     ws.append(["Eröffnung", projekt.get("datum_eroeffnung") or "-"])
-    ws.append(["Zahllauf", zahllauf.get("name", "")])
     ws.append(["Export erstellt am", date.today().isoformat()])
     ws.append([])
-    header_row = ws.max_row + 1
     ws.append(SPALTEN)
-    for c in ws[header_row]:
+    for c in ws[ws.max_row]:
         c.font = Font(bold=True)
 
     gruppiert = sorted(rechnungen, key=lambda r: AMPEL_REIHENFOLGE.index(_ampel_key(r)))
-
     for farbe in AMPEL_REIHENFOLGE:
         gruppe = [r for r in gruppiert if _ampel_key(r) == farbe]
         if not gruppe:
             continue
-        # Gruppen-Überschrift
         ws.append([f"{AMPEL_LABEL[farbe]}  ({len(gruppe)} Rechnungen)"])
         for c in ws[ws.max_row]:
-            c.font = Font(bold=True, color="9C0006" if farbe == "rot" else "000000")
+            c.font = Font(bold=True)
             c.fill = PatternFill(start_color=AMPEL_FARBEN[farbe], end_color=AMPEL_FARBEN[farbe], fill_type="solid")
         for r in gruppe:
             ws.append([
@@ -99,7 +83,6 @@ def export_zahllauf_xlsx(rechnungen, projekt, zahllauf, out_path):
             ws.cell(row=row[0].row, column=ampel_col).font = Font(bold=True)
             for name in BETRAG_SPALTEN:
                 ws.cell(row=row[0].row, column=SPALTEN.index(name) + 1).number_format = "#,##0.00 €"
-        # Summenzeile der Gruppe
         ws.append([f"Summe {farbe}", "", "", "", "",
                    sum(g.get("leistungstage_gesamt") or 0 for g in gruppe),
                    sum(g.get("leistungstage_vor_stichtag") or 0 for g in gruppe),
@@ -114,6 +97,30 @@ def export_zahllauf_xlsx(rechnungen, projekt, zahllauf, out_path):
 
     for i, _ in enumerate(SPALTEN, start=1):
         ws.column_dimensions[get_column_letter(i)].width = 22
+    return ws
+
+
+def export_zahllauf_xlsx(rechnungen, projekt, zahllauf, out_path):
+    wb = Workbook()
+    # Blatt 1: Übersicht mit genau 2 Spalten
+    ws0 = wb.active
+    ws0.title = "Übersicht"
+    ws0.append(["Projekt", projekt.get("name", "")])
+    ws0.append(["Zahllauf", zahllauf.get("name", "")])
+    ws0.append(["Export erstellt am", date.today().isoformat()])
+    ws0.append([])
+    ws0.append(["Freigegebene Rechnungen", "Nicht freigegebene Rechnungen"])
+    for c in ws0[ws0.max_row]:
+        c.font = Font(bold=True)
+    frei = [r.get("rechnungsnummer") or r.get("dateiname") for r in rechnungen if r.get("status") == "freigegeben"]
+    nicht = [r.get("rechnungsnummer") or r.get("dateiname") for r in rechnungen if r.get("status") != "freigegeben"]
+    for i in range(max(len(frei), len(nicht), 1)):
+        ws0.append([frei[i] if i < len(frei) else "", nicht[i] if i < len(nicht) else ""])
+    ws0.column_dimensions["A"].width = 40
+    ws0.column_dimensions["B"].width = 40
+
+    _detailblatt(wb, "Freigegeben", [r for r in rechnungen if r.get("status") == "freigegeben"], projekt, zahllauf)
+    _detailblatt(wb, "Nicht freigegeben", [r for r in rechnungen if r.get("status") != "freigegeben"], projekt, zahllauf)
 
     wb.save(out_path)
     return out_path

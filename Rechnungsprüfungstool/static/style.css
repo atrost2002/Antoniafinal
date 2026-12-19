@@ -25,6 +25,14 @@ button { padding: 8px 16px; background: #1f2937; color: #fff; border: 0; border-
 .legende .ampel { margin: 0 4px 0 10px; }
 .btn { display: inline-block; background: #1f2937; color: #fff; padding: 6px 14px; border-radius: 5px; text-decoration: none; font-size: 14px; border: 0; cursor: pointer; margin-right: 6px; }
 .btn-ok { background: #006100; }
+.btn-no { background: #9c0006; }
+.karte-kopf { margin: -4px 0 8px; padding: 6px 10px; border-radius: 5px; color: #1a1a1a; }
+.ampel-kopf-rot { background: #ffc7ce; }
+.ampel-kopf-gelb { background: #ffeb9c; }
+.ampel-kopf-gruen { background: #c6efce; }
+.ampel-kopf-in_verarbeitung { background: #e5e7eb; }
+.pdf-details iframe { border: 1px solid #ddd; border-radius: 6px; margin-top: 8px; }
+.pdf-details summary { cursor: pointer; font-weight: 600; }
 .btn-export { display: inline-block; background: #006100; color: #fff; padding: 10px 20px; border-radius: 6px; text-decoration: none; font-weight: 700; font-size: 15px; box-shadow: 0 2px 4px rgba(0,97,0,.3); }
 .btn-export:hover { background: #004d00; }
 .export-hinweis { color: #9c6500; font-size: 13px; background: #ffeb9c; padding: 6px 10px; border-radius: 5px; }

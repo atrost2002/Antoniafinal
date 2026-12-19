@@ -89,18 +89,18 @@ def test_kompletter_durchlauf(monkeypatch):
     assert r.status_code == 200 and "r1.pdf" not in r.text
     r = client.get(f"/rechnung/{rid}/datei", auth=AUTH)
     assert r.status_code == 200 and r.headers["content-type"] == "application/pdf"
-    r = client.post(f"/rechnung/{rid}/bestaetigen", auth=AUTH, follow_redirects=False)
+    r = client.post(f"/rechnung/{rid}/freigeben", auth=AUTH, follow_redirects=False)
     assert r.status_code in (302, 303)
-    assert db.get_rechnung(rid)["status"] == "bestaetigt"
+    assert db.get_rechnung(rid)["status"] == "freigegeben"
 
     # Review mit Korrektur
     r = client.post(f"/rechnung/{rid}/review",
-                    data={"status": "korrigiert", "rechnungsnummer": "R-1001-korr",
+                    data={"status": "nicht_freigegeben", "rechnungsnummer": "R-1001-korr",
                           "rechnungsdatum": "", "leistungsdatum_text": "",
                           "gesamtbetrag": "", "ampel": "", "ki_anmerkung": ""},
                     auth=AUTH, follow_redirects=False)
     assert r.status_code in (302, 303)
-    assert db.get_rechnung(rid)["status"] == "korrigiert"
+    assert db.get_rechnung(rid)["status"] == "nicht_freigegeben"
     assert db.get_rechnung(rid)["rechnungsnummer"] == "R-1001-korr"
 
     # Export nach kompletter Prüfung freigegeben

@@ -42,9 +42,18 @@ CREATE TABLE IF NOT EXISTS rechnung (
   ki_anmerkung TEXT,
   status TEXT NOT NULL DEFAULT 'offen',
   korrektur_json TEXT,
-  reviewed_am TEXT
+  reviewed_am TEXT,
+  datei_hash TEXT
 );
 """
+
+
+def _migriere(path=None):
+    """Bestands-DBs um neue Spalten ergänzen."""
+    with _conn(path) as c:
+        spalten = {r[1] for r in c.execute("PRAGMA table_info(rechnung)").fetchall()}
+        if "datei_hash" not in spalten:
+            c.execute("ALTER TABLE rechnung ADD COLUMN datei_hash TEXT")
 
 RECHNUNG_FELDER = [
     "seitenanzahl", "rechnungsnummer", "rechnungsdatum", "leistungsdatum_text",
@@ -65,6 +74,7 @@ def _conn(path=None):
 def init_db(path=None):
     with _conn(path) as c:
         c.executescript(SCHEMA)
+    _migriere(path)
 
 
 def _rows(c, sql, args=()):
@@ -116,10 +126,11 @@ def insert_rechnung(zahllauf_id, dateiname, felder, path=None):
     werte = {k: felder.get(k) for k in RECHNUNG_FELDER}
     cols = ",".join(werte.keys())
     status = felder.get("status", "offen")
+    datei_hash = felder.get("datei_hash")
     with _conn(path) as c:
         return c.execute(
-            f"INSERT INTO rechnung(zahllauf_id, dateiname, status, {cols}) VALUES(?, ?, ?, {','.join('?' for _ in werte)})",
-            (zahllauf_id, dateiname, status, *werte.values()),
+            f"INSERT INTO rechnung(zahllauf_id, dateiname, status, datei_hash, {cols}) VALUES(?, ?, ?, ?, {','.join('?' for _ in werte)})",
+            (zahllauf_id, dateiname, status, datei_hash, *werte.values()),
         ).lastrowid
 
 
@@ -135,7 +146,7 @@ def get_rechnung(rid, path=None):
 
 def update_rechnung_felder(rid, felder, path=None):
     sets, args = [], []
-    for k in RECHNUNG_FELDER + ["status"]:
+    for k in RECHNUNG_FELDER + ["status", "datei_hash"]:
         if k in felder:
             sets.append(f"{k}=?")
             args.append(felder[k])
@@ -144,6 +155,26 @@ def update_rechnung_felder(rid, felder, path=None):
     args.append(rid)
     with _conn(path) as c:
         c.execute(f"UPDATE rechnung SET {','.join(sets)} WHERE id=?", args)
+
+
+def find_duplikat(projekt_id, datei_hash=None, rechnungsnummer=None, exclude_zahllauf_id=None, path=None):
+    """Gleiche Datei (Hash) oder gleiche Rechnungsnummer in einem anderen Zahllauf desselben Projekts."""
+    with _conn(path) as c:
+        q = ("SELECT r.*, z.name AS zahllauf_name, z.id AS zahllauf_id FROM rechnung r "
+             "JOIN zahllauf z ON z.id = r.zahllauf_id WHERE z.projekt_id=?")
+        args = [projekt_id]
+        if exclude_zahllauf_id is not None:
+            q += " AND r.zahllauf_id<>?"
+            args.append(exclude_zahllauf_id)
+        if datei_hash:
+            q += " AND r.datei_hash=?"
+            args.append(datei_hash)
+        elif rechnungsnummer:
+            q += " AND r.rechnungsnummer=?"
+            args.append(rechnungsnummer)
+        else:
+            return None
+        return _one(c, q + " ORDER BY r.id LIMIT 1", args)
 
 
 def update_review(rid, status, korrektur=None, felder=None, path=None):

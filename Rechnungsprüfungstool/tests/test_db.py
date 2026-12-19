@@ -39,3 +39,24 @@ def test_kompletter_durchlauf(tmp_path):
 
     assert len(list_rechnungen(zid, path=db)) == 1
     assert list_rechnungen(zid + 999, path=db) == []
+
+
+
+
+def test_find_duplikat_ueber_zahllaeufe(tmp_path):
+    from db import find_duplikat
+    db = str(tmp_path / "t.db")
+    init_db(db)
+    pid = create_projekt("P", "2026-10-09", None, path=db)
+    z1 = create_zahllauf(pid, "Z1", "einzelne_pdfs", path=db)
+    z2 = create_zahllauf(pid, "Z2", "einzelne_pdfs", path=db)
+    r1 = insert_rechnung(z1, "a.pdf", {"rechnungsnummer": "R-1", "datei_hash": "abc123"}, path=db)
+    # gleiches Hash in anderem Zahllauf -> Duplikat
+    dup = find_duplikat(pid, datei_hash="abc123", exclude_zahllauf_id=z2, path=db)
+    assert dup and dup["zahllauf_id"] == z1 and dup["dateiname"] == "a.pdf"
+    # gleiche Rechnungsnummer, anderer Hash
+    r2 = insert_rechnung(z2, "b.pdf", {"rechnungsnummer": "R-1", "datei_hash": "def456"}, path=db)
+    dup2 = find_duplikat(pid, rechnungsnummer="R-1", exclude_zahllauf_id=z2, path=db)
+    assert dup2 and dup2["id"] == r1
+    # eigener Zahllauf ausgeschlossen -> kein Duplikat
+    assert find_duplikat(pid, datei_hash="abc123", exclude_zahllauf_id=z1, path=db) is None

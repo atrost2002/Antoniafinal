@@ -18,9 +18,14 @@ Mails, Stempel und handschriftliche Notizen). Seite 1 bis {n}.
 
 Suche pro Seite zuerst nach dem Leistungsdatum/-zeitraum (auch Lieferdatum,
 Zeitpunkt etc. - meist dasselbe). Steht "Lieferdatum entspricht Rechnungsdatum",
-ist das Rechnungsdatum das Leistungsdatum. Werte auch Daten in
+ist das Rechnungsdatum das Leistungsdatum.
+WICHTIG: Handschriftliche Vermerke oder Stempel (z. B. Wareneingang) auf
+Lieferscheinen/Anhängen sind Leistungsdaten fuer die betreffende Ware. Steht auf
+der Rechnung "gem. Lieferschein" / "lt. Lieferschein", ist das Datum bzw. der Stempel
+des angehängten Lieferscheins massgeblich. Werte auch Daten in
 Leistungsnachweisen aus, die auf das Leistungsdatum rückschliessen lassen.
 Markiere Seiten, auf denen eine NEUE Rechnung beginnt (neue Rechnungsnummer/Kopf).
+"anmerkung": maximal 1-2 kurze Saetze, worauf sich deine Einschaetzung stuetzt.
 
 Gib NUR ein JSON-Array zurueck, ein Objekt pro Seite, in Seitenreihenfolge:
 [

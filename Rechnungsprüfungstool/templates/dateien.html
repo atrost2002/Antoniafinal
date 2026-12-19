@@ -13,28 +13,35 @@
 </div>
 
 {% for r in rechnungen %}
-<div class="datei-karte {% if r.ampel == 'rot' and r.status != 'in_verarbeitung' %}karte-rot{% endif %}">
-  <p><strong>{{ r.dateiname }}</strong> (Seiten: {{ r.seitenanzahl or "?" }})
-    {% if r.status == "in_verarbeitung" %}<span class="ampel ampel-in_verarbeitung">in Verarbeitung</span>
-    {% else %}<span class="ampel ampel-{{ r.ampel }}">{{ r.ampel }}</span>{% endif %}
+{% set farbe = r.ampel or 'in_verarbeitung' %}
+<div class="datei-karte {% if farbe == 'rot' %}karte-rot{% endif %}">
+  <div class="karte-kopf ampel-kopf-{{ farbe }}">
+    <strong>{{ r.dateiname }}</strong>
+    <span class="ampel ampel-{{ farbe }}">{{ farbe }}</span>
     <span class="badge">{{ r.status }}</span>
-    {% if r.ampel == 'rot' and r.status != 'in_verarbeitung' %}
-    <span class="pruef-pflicht">manuelle Prüfung + Bestätigung erforderlich</span>
-    {% endif %}
-  </p>
+    {% if farbe == 'rot' %}<span class="pruef-pflicht">manuelle Prüfung + Freigabe erforderlich</span>{% endif %}
+  </div>
   <p>Rechnungsnr.: {{ r.rechnungsnummer or "–" }} · Leistungsdatum/-zeitraum: {{ r.leistungsdatum_text or "–" }}
      · Betrag: {{ "%.2f"|format(r.gesamtbetrag or 0) }} €
-     {% if r.betrag_insolvenzforderung is not none %}· Insolvenzforderung: {{ "%.2f"|format(r.betrag_insolvenzforderung) }} €{% endif %}</p>
-  <p class="hinweis"><strong>KI-Anmerkung:</strong> {{ r.ki_anmerkung or "–" }}</p>
+     {% if r.betrag_insolvenzforderung is not none %}· Insolvenzforderung: {{ "%.2f"|format(r.betrag_insolvenzforderung) }} € · zahlbar: {{ "%.2f"|format(r.betrag_zahhlbar) }} €{% endif %}</p>
+  <p class="hinweis"><strong>Anmerkung:</strong> {{ r.ki_anmerkung or "–" }}</p>
   <p>
-    <a class="btn" href="/rechnung/{{ r.id }}/datei" target="_blank">Datei öffnen (PDF)</a>
-    {% if r.status != "in_verarbeitung" %}
-    <form method="post" action="/rechnung/{{ r.id }}/bestaetigen" style="display:inline">
-      <button class="btn btn-ok" type="submit">Bestätigen</button>
+    <details class="pdf-details">
+      <summary>PDF direkt anzeigen</summary>
+      <iframe src="/rechnung/{{ r.id }}/datei" title="{{ r.dateiname }}" width="100%" height="600px"></iframe>
+    </details>
+  </p>
+  {% if r.status != "in_verarbeitung" %}
+  <p>
+    <form method="post" action="/rechnung/{{ r.id }}/freigeben" style="display:inline">
+      <button class="btn btn-ok" type="submit">Freigeben</button>
+    </form>
+    <form method="post" action="/rechnung/{{ r.id }}/nicht_freigeben" style="display:inline">
+      <button class="btn btn-no" type="submit">Nicht freigeben</button>
     </form>
     <a class="btn" href="/rechnung/{{ r.id }}">Korrigieren…</a>
-    {% endif %}
   </p>
+  {% endif %}
 </div>
 {% else %}
 <p>Keine Dateien für diesen Filter.</p>

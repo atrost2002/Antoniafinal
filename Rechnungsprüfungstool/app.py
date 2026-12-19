@@ -71,7 +71,8 @@ def pruefe_rechnung(projekt, f):
     hinweis = f.get("anmerkung") or ""
     if f.get("widerspruch"):
         hinweis = (hinweis + " " if hinweis else "") + f"Widerspruch: {f['widerspruch']}"
-    anm = pruefung.anmerkung(farbe, hinweis, st)
+    hinweis = hinweis[:200]
+    anm = pruefung.anmerkung(farbe, hinweis, st, start=start, ende=ende, ab=ab if start and ende else None)
     return {
         "seitenanzahl": f.get("seitenanzahl"),
         "rechnungsnummer": f.get("rechnungsnummer"),
@@ -150,8 +151,11 @@ def zahllauf_detail(request: Request, zid: int, auth=Depends(check_auth)):
 
 
 def _verarbeite_eine_datei(zid, projekt, dateiname, rid):
+    import hashlib
     path = os.path.join(UPLOAD_DIR, str(zid), dateiname)
     try:
+        with open(path, "rb") as fh:
+            datei_hash = hashlib.md5(fh.read()).hexdigest()
         try:
             extrahiert = extract_file(path)
         except Exception as e:
@@ -160,6 +164,16 @@ def _verarbeite_eine_datei(zid, projekt, dateiname, rid):
         for i, f in enumerate(extrahiert):
             felder = pruefe_rechnung(projekt, f)
             felder["status"] = "manuelle_pruefung" if f.get("unsicher") else "offen"
+            felder["datei_hash"] = datei_hash
+            dup = db.find_duplikat(projekt["id"], datei_hash=datei_hash, exclude_zahllauf_id=zid)
+            if not dup and f.get("rechnungsnummer"):
+                dup = db.find_duplikat(projekt["id"], rechnungsnummer=f["rechnungsnummer"], exclude_zahllauf_id=zid)
+            if dup:
+                felder["ampel"] = "gelb"
+                felder["status"] = "manuelle_pruefung"
+                felder["ki_anmerkung"] = (
+                    f"Duplikat: bereits hochgeladen am {dup['upload_am']} in Zahllauf "
+                    f"'{dup['zahllauf_name']}' ({dup['dateiname']}). " + (felder["ki_anmerkung"] or "")).strip()
             if i == 0:
                 db.update_rechnung_felder(rid, felder)
             else:
@@ -232,10 +246,20 @@ def rechnung_datei(rid: int, auth=Depends(check_auth)):
     return FileResponse(path, media_type=media, filename=r["dateiname"])
 
 
-@app.post("/rechnung/{rid}/bestaetigen")
-def bestaetigen(rid: int, auth=Depends(check_auth)):
+@app.post("/rechnung/{rid}/freigeben")
+def freigeben(rid: int, auth=Depends(check_auth)):
     r = db.get_rechnung(rid)
-    db.update_review(rid, "bestaetigt")
+    db.update_review(rid, "freigegeben")
+    return RedirectResponse(f"/zahllauf/{r['zahllauf_id']}/dateien", status_code=303)
+
+
+@app.post("/rechnung/{rid}/nicht_freigeben")
+def nicht_freigeben(rid: int, auth=Depends(check_auth)):
+    r = db.get_rechnung(rid)
+    felder = {}
+    if r.get("ampel") != "rot":
+        felder["ampel"] = "rot"  # nicht freigegeben = Insolvenzforderung (ggf. mit Abgrenzungsvorschlag)
+    db.update_review(rid, "nicht_freigegeben", felder=felder or None)
     return RedirectResponse(f"/zahllauf/{r['zahllauf_id']}/dateien", status_code=303)
 
 

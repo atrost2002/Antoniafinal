@@ -16,7 +16,7 @@
     </select></label>
   <label>Status
     <select name="status">
-      {% for s in ["offen", "bestaetigt", "korrigiert", "manuelle_pruefung"] %}
+      {% for s in ["freigegeben", "nicht_freigegeben", "manuelle_pruefung", "offen"] %}
       <option value="{{ s }}" {% if r.status == s %}selected{% endif %}>{{ s }}</option>
       {% endfor %}
     </select></label>

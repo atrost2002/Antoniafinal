@@ -14,7 +14,7 @@ RECHNUNGEN = [
         "leistungsdatum_text": "Oktober 2026", "leistungs_start": "2026-10-01", "leistungs_ende": "2026-10-31",
         "leistungstage_gesamt": 31, "leistungstage_vor_stichtag": 8,
         "gesamtbetrag": 3100.0, "betrag_insolvenzforderung": 800.0, "betrag_zahhlbar": 2300.0,
-        "ampel": "rot", "ki_anmerkung": "Insolvenzforderung ...", "status": "bestaetigt",
+        "ampel": "rot", "ki_anmerkung": "Insolvenzforderung ...", "status": "nicht_freigegeben",
         "korrektur_json": None,
     },
     {
@@ -23,40 +23,40 @@ RECHNUNGEN = [
         "leistungsdatum_text": "am 02.11.2026", "leistungs_start": "2026-11-02", "leistungs_ende": "2026-11-02",
         "leistungstage_gesamt": 1, "leistungstage_vor_stichtag": 0,
         "gesamtbetrag": 500.0, "betrag_insolvenzforderung": 0.0, "betrag_zahhlbar": 500.0,
-        "ampel": "gruen", "ki_anmerkung": "Eindeutig zuordenbar", "status": "offen",
+        "ampel": "gruen", "ki_anmerkung": "Eindeutig zuordenbar", "status": "freigegeben",
         "korrektur_json": None,
     },
 ]
 
 
-def test_export_xlsx_gruppiert_und_farbig(tmp_path):
+def test_export_zwei_bereiche(tmp_path):
     out = str(tmp_path / "export.xlsx")
     export_zahllauf_xlsx(RECHNUNGEN, PROJEKT, ZAHLLAUF, out)
     wb = load_workbook(out)
-    ws = wb.active
-    assert ws.title.startswith("Zahllauf")
+    assert wb.sheetnames == ["Übersicht", "Freigegeben", "Nicht freigegeben"]
 
+    # Übersicht: genau 2 Spalten
+    ws0 = wb["Übersicht"]
+    header = next(row for row in ws0.iter_rows(values_only=True) if row[0] == "Freigegebene Rechnungen")
+    assert header[0] == "Freigegebene Rechnungen" and header[1] == "Nicht freigegebene Rechnungen"
+    daten = [row for row in ws0.iter_rows(values_only=True) if row[0] in ("R-1002",) or row[1] in ("R-1001",)]
+    assert any(row[0] == "R-1002" for row in daten)   # freigegeben in Spalte A
+    assert any(row[1] == "R-1001" for row in daten)   # nicht freigegeben in Spalte B
+
+    # Detailblatt nicht freigegeben: R-1001 mit Abgrenzung
+    ws = wb["Nicht freigegeben"]
     alle = [[c.value for c in row] for row in ws.iter_rows()]
     header_idx = next(i for i, row in enumerate(alle) if row[0] == "Rechnungsnummer")
     assert alle[header_idx] == SPALTEN
-    assert any("Insolvenz Müller GmbH" in str(c) for row in alle[:5] for c in row if c)
-
-    # Reihenfolge: rot-Gruppe vor gruen-Gruppe; Summenzeilen vorhanden
-    texte = [str(row[0]) for row in alle]
-    assert any("ROT" in t for t in texte)
-    assert any(t.startswith("Summe rot") for t in texte)
-    assert any(t.startswith("Summe gruen") for t in texte)
-    idx_rot = next(i for i, t in enumerate(texte) if "ROT" in t)
-    idx_gruen = next(i for i, t in enumerate(texte) if "GRUEN" in t)
-    assert idx_rot < idx_gruen
-
-    # Datenzeilen mit korrekten Werten
-    daten = [row for row in alle if row[0] in ("R-1001", "R-1002")]
-    assert len(daten) == 2
-    r1 = daten[0]
+    r1 = next(row for row in alle if row[0] == "R-1001")
     assert r1[SPALTEN.index("Betrag Insolvenzforderung")] == 800.0
     assert r1[SPALTEN.index("Betrag zahlbar")] == 2300.0
     assert r1[SPALTEN.index("Ampel")] == "rot"
-    # Betragsformat gesetzt
+    assert any(str(row[0]).startswith("Summe rot") for row in alle)
     betrag_col = SPALTEN.index("Gesamtbetrag") + 1
     assert ws.cell(row=alle.index(r1) + 1, column=betrag_col).number_format == "#,##0.00 €"
+
+    # Detailblatt freigegeben: R-1002
+    ws2 = wb["Freigegeben"]
+    alle2 = [[c.value for c in row] for row in ws2.iter_rows()]
+    assert any(row[0] == "R-1002" for row in alle2)

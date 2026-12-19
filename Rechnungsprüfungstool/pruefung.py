@@ -111,12 +111,18 @@ def ampel(start, ende, stichtag_, heute, unsicher=False):
     return "gruen"
 
 
-def anmerkung(farbe, hinweis, stichtag_):
+def anmerkung(farbe, hinweis, stichtag_, start=None, ende=None, ab=None):
+    """Kurze, regelbasierte Anmerkung (max. ~2 Sätze)."""
+    h = (hinweis or "").strip()
     if farbe == "rot":
-        return (f"Insolvenzforderung: Leistungsdatum/-zeitraum liegt vor dem Stichtag "
-                f"({stichtag_.isoformat()}) - Betrag darf nicht gezahlt werden. "
-                f"{hinweis}".strip())
-    if farbe == "gelb":
-        return f"Prueffall - nicht eindeutig zuordenbar. {hinweis}".strip()
-    return (f"Eindeutig dem laufenden Verfahren zuordenbar (ab Stichtag "
-            f"{stichtag_.isoformat()}). {hinweis}".strip())
+        if ab and ab.get("n_pre"):
+            basis = (f"Leistungszeitraum {start} bis {ende}: {ab['n_pre']} von {ab['n_gesamt']} Tagen "
+                     f"vor Stichtag {stichtag_.isoformat()} -> {ab['betrag_insolvenzforderung']:.2f} EUR "
+                     f"Insolvenzforderung, {ab['betrag_zahhlbar']:.2f} EUR zahlbar")
+        else:
+            basis = f"Leistungsdatum vor Stichtag {stichtag_.isoformat()} -> Insolvenzforderung, nicht zahlen"
+    elif farbe == "gelb":
+        basis = f"Prueffall - nicht eindeutig zuordenbar"
+    else:
+        basis = f"Leistungszeitraum {start} bis {ende} im Verfahrenszeitraum ab {stichtag_.isoformat()}"
+    return f"{basis}. {h}".strip() if h else basis + "."
