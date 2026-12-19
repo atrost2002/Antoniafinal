@@ -11,8 +11,14 @@ SPALTEN = [
     "Rechnungsnummer", "Rechnungsdatum", "Leistungsdatum (Originaltext)",
     "Leistungsstart", "Leistungsende", "Leistungstage gesamt", "Tage vor Stichtag",
     "Gesamtbetrag", "Betrag Insolvenzforderung", "Betrag zahlbar",
-    "Ampel", "Anmerkung", "Review-Status", "Berater-Korrektur",
+    "Ampel", "Anmerkung", "Begründung", "Review-Status", "Berater-Korrektur",
     "Dateiname", "Upload-Zeitpunkt",
+]
+
+ABGRENZEN_SPALTEN = [
+    "Rechnungsnummer", "Dateiname", "Leistungsdatum/-zeitraum", "Leistungsstart", "Leistungsende",
+    "Leistungstage gesamt", "Tage vor Stichtag", "Gesamtbetrag",
+    "Betrag Insolvenzforderung", "Betrag zahlbar", "Warum Insolvenzforderung", "Anmerkung", "Status",
 ]
 
 AMPEL_REIHENFOLGE = ["rot", "gelb", "gruen", "in_verarbeitung"]
@@ -43,6 +49,20 @@ def _korrektur_text(r):
     return ""
 
 
+def _begruendung(r, projekt):
+    """Warum (nicht) freigegeben / warum Insolvenzforderung."""
+    stichtag = projekt.get("datum_eroeffnung") or projekt.get("datum_antragsstellung") or "?"
+    if r.get("ampel") == "rot":
+        n_pre, n_ges = r.get("leistungstage_vor_stichtag"), r.get("leistungstage_gesamt")
+        if n_pre and n_ges:
+            return (f"{n_pre} von {n_ges} Leistungstagen ({r.get('leistungs_start')} bis {r.get('leistungs_ende')}) "
+                    f"liegen vor Stichtag {stichtag} -> {r.get('betrag_insolvenzforderung')} EUR Insolvenzforderung, nicht zahlen")
+        return f"Leistungsdatum vor Stichtag {stichtag} -> Insolvenzforderung, nicht zahlen"
+    if r.get("ampel") == "gelb":
+        return f"Prüffall / nicht eindeutig zuordenbar. {r.get('ki_anmerkung') or ''}".strip()
+    return r.get("ki_anmerkung") or ""
+
+
 def _detailblatt(wb, titel, rechnungen, projekt, zahllauf):
     ws = wb.create_sheet(titel[:31])
     ws.append(["Projekt", projekt.get("name", "")])
@@ -70,8 +90,8 @@ def _detailblatt(wb, titel, rechnungen, projekt, zahllauf):
                 r.get("leistungsdatum_text"), r.get("leistungs_start"), r.get("leistungs_ende"),
                 r.get("leistungstage_gesamt"), r.get("leistungstage_vor_stichtag"),
                 r.get("gesamtbetrag"), r.get("betrag_insolvenzforderung"), r.get("betrag_zahhlbar"),
-                r.get("ampel") or farbe, r.get("ki_anmerkung"), r.get("status"),
-                _korrektur_text(r), r.get("dateiname"), r.get("upload_am"),
+                r.get("ampel") or farbe, r.get("ki_anmerkung"), _begruendung(r, projekt),
+                r.get("status"), _korrektur_text(r), r.get("dateiname"), r.get("upload_am"),
             ])
             row = ws[ws.max_row]
             hell = PatternFill(start_color=AMPEL_FARBEN_HELL[farbe], end_color=AMPEL_FARBEN_HELL[farbe], fill_type="solid")
@@ -120,7 +140,44 @@ def export_zahllauf_xlsx(rechnungen, projekt, zahllauf, out_path):
     ws0.column_dimensions["B"].width = 40
 
     _detailblatt(wb, "Freigegeben", [r for r in rechnungen if r.get("status") == "freigegeben"], projekt, zahllauf)
-    _detailblatt(wb, "Nicht freigegeben", [r for r in rechnungen if r.get("status") != "freigegeben"], projekt, zahllauf)
+    nicht = [r for r in rechnungen if r.get("status") != "freigegeben"]
+    _detailblatt(wb, "Nicht freigegeben", nicht, projekt, zahllauf)
+
+    # Blatt 4: Abzugrenzen (nicht freigegeben UND Insolvenzforderungsbetrag > 0)
+    abzugrenzen = [r for r in nicht if (r.get("betrag_insolvenzforderung") or 0) > 0]
+    ws4 = wb.create_sheet("Abzugrenzen")
+    ws4.append(["Projekt", projekt.get("name", "")])
+    ws4.append(["Zahllauf", zahllauf.get("name", "")])
+    ws4.append(["Stichtag", projekt.get("datum_eroeffnung") or projekt.get("datum_antragsstellung", "")])
+    ws4.append(["Export erstellt am", date.today().isoformat()])
+    ws4.append([])
+    ws4.append(ABGRENZEN_SPALTEN)
+    for c in ws4[ws4.max_row]:
+        c.font = Font(bold=True)
+    for r in abzugrenzen:
+        ws4.append([
+            r.get("rechnungsnummer"), r.get("dateiname"), r.get("leistungsdatum_text"),
+            r.get("leistungs_start"), r.get("leistungs_ende"),
+            r.get("leistungstage_gesamt"), r.get("leistungstage_vor_stichtag"),
+            r.get("gesamtbetrag"), r.get("betrag_insolvenzforderung"), r.get("betrag_zahhlbar"),
+            _begruendung(r, projekt), r.get("ki_anmerkung"), r.get("status"),
+        ])
+        row = ws4[ws4.max_row]
+        for c in row:
+            c.fill = PatternFill(start_color=AMPEL_FARBEN_HELL["rot"], end_color=AMPEL_FARBEN_HELL["rot"], fill_type="solid")
+        for name in {"Gesamtbetrag", "Betrag Insolvenzforderung", "Betrag zahlbar"}:
+            ws4.cell(row=row[0].row, column=ABGRENZEN_SPALTEN.index(name) + 1).number_format = "#,##0.00 €"
+    if abzugrenzen:
+        ws4.append(["Summe", "", "", "", "",
+                    sum(r.get("leistungstage_gesamt") or 0 for r in abzugrenzen),
+                    sum(r.get("leistungstage_vor_stichtag") or 0 for r in abzugrenzen),
+                    round(sum(r.get("gesamtbetrag") or 0 for r in abzugrenzen), 2),
+                    round(sum(r.get("betrag_insolvenzforderung") or 0 for r in abzugrenzen), 2),
+                    round(sum(r.get("betrag_zahhlbar") or 0 for r in abzugrenzen), 2)])
+        for c in ws4[ws4.max_row]:
+            c.font = Font(bold=True)
+    for i, _ in enumerate(ABGRENZEN_SPALTEN, start=1):
+        ws4.column_dimensions[get_column_letter(i)].width = 24
 
     wb.save(out_path)
     return out_path

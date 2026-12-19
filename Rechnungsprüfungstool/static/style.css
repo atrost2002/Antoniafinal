@@ -1,7 +1,10 @@
-body { font-family: system-ui, sans-serif; margin: 0; background: #f6f7f9; color: #1a1a1a; }
-header { background: #1f2937; padding: 12px 20px; }
-header a { color: #fff; text-decoration: none; font-weight: 600; }
-main { max-width: 1100px; margin: 24px auto; padding: 0 16px; }
+body { font-family: system-ui, sans-serif; margin: 0; background: #f3f4f6; color: #111827; font-size: 15px; }
+header { background: linear-gradient(90deg, #111827, #1f2937); padding: 14px 24px; display: flex; align-items: baseline; gap: 14px; }
+header a { color: #fff; text-decoration: none; font-weight: 700; font-size: 19px; }
+.header-sub { color: #9ca3af; font-size: 13px; }
+main { max-width: 1280px; margin: 28px auto; padding: 0 20px; }
+h1 { font-size: 24px; margin-bottom: 6px; }
+h2 { font-size: 19px; margin-top: 28px; }
 table { border-collapse: collapse; width: 100%; background: #fff; margin: 12px 0; }
 th, td { border: 1px solid #ddd; padding: 6px 10px; text-align: left; font-size: 14px; }
 th { background: #eef0f3; }
@@ -14,11 +17,12 @@ button { padding: 8px 16px; background: #1f2937; color: #fff; border: 0; border-
 .ampel-gruen { background: #c6efce; color: #006100; }
 .ampel-in_verarbeitung { background: #e5e7eb; color: #374151; }
 .karten { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 16px; margin: 16px 0; }
-.karten-gross { grid-template-columns: repeat(auto-fill, minmax(420px, 1fr)); }
-.karte-gross { padding: 22px; }
-.karte-gross h3 { font-size: 20px; }
+.karten-gross { grid-template-columns: repeat(auto-fill, minmax(460px, 1fr)); gap: 20px; }
+.karte-gross { padding: 24px; border-radius: 10px; }
+.karte-gross h3 { font-size: 21px; }
 .zl-vorschau { border-top: 1px solid #eee; margin-top: 8px; padding-top: 6px; }
-.dateien-layout { display: grid; grid-template-columns: 360px 1fr; gap: 16px; align-items: start; }
+.dateien-layout { display: grid; grid-template-columns: 320px 1fr; gap: 18px; align-items: start; }
+.datei-detail iframe { width: 100%; height: calc(100vh - 260px); min-height: 560px; border: 1px solid #d1d5db; border-radius: 8px; background: #525659; }
 .datei-eintrag { display: block; background: #fff; border: 1px solid #ddd; border-radius: 6px; padding: 8px 10px; margin-bottom: 6px; text-decoration: none; color: inherit; font-size: 13px; }
 .datei-eintrag.aktiv { outline: 2px solid #1f2937; }
 .datei-eintrag .ampel { margin-left: 6px; }

@@ -33,7 +33,7 @@ def test_export_zwei_bereiche(tmp_path):
     out = str(tmp_path / "export.xlsx")
     export_zahllauf_xlsx(RECHNUNGEN, PROJEKT, ZAHLLAUF, out)
     wb = load_workbook(out)
-    assert wb.sheetnames == ["Übersicht", "Freigegeben", "Nicht freigegeben"]
+    assert wb.sheetnames == ["Übersicht", "Freigegeben", "Nicht freigegeben", "Abzugrenzen"]
 
     # Übersicht: genau 2 Spalten
     ws0 = wb["Übersicht"]
@@ -60,3 +60,17 @@ def test_export_zwei_bereiche(tmp_path):
     ws2 = wb["Freigegeben"]
     alle2 = [[c.value for c in row] for row in ws2.iter_rows()]
     assert any(row[0] == "R-1002" for row in alle2)
+
+
+def test_abzugrenzen_blatt(tmp_path):
+    from export import ABGRENZEN_SPALTEN
+    out = str(tmp_path / "e2.xlsx")
+    export_zahllauf_xlsx(RECHNUNGEN, PROJEKT, ZAHLLAUF, out)
+    ws = load_workbook(out)["Abzugrenzen"]
+    alle = [[c.value for c in row] for row in ws.iter_rows()]
+    assert ABGRENZEN_SPALTEN in alle
+    r1 = next(row for row in alle if row[0] == "R-1001")
+    assert r1[ABGRENZEN_SPALTEN.index("Betrag Insolvenzforderung")] == 800.0
+    warum = r1[ABGRENZEN_SPALTEN.index("Warum Insolvenzforderung")]
+    assert "8 von 31" in warum and "2026-10-09" in warum
+    assert any(str(row[0]) == "Summe" for row in alle)
