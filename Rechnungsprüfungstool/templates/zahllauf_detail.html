@@ -15,13 +15,14 @@
     nicht freigegeben: {{ "%.2f"|format(fortschritt.summe_nicht_freigegeben) }} €</span>
 </div>
 <table>
-  <tr><th> Ampel </th><th>Anzahl</th><th>Summe gesamt</th><th>davon Insolvenzforderung</th></tr>
+  <tr><th> Ampel </th><th>Anzahl</th><th>Brutto gesamt</th><th>davon Insolvenzforderung</th><th>Netto zahlbar</th></tr>
   {% for farbe in ["rot", "gelb", "gruen", "in_verarbeitung"] %}
   <tr>
     <td><span class="ampel ampel-{{ farbe }}">{{ farbe }}</span></td>
     <td>{{ summen[farbe].anzahl }}</td>
     <td>{{ "%.2f"|format(summen[farbe].gesamt) }} €</td>
     <td>{{ "%.2f"|format(summen[farbe].insolvenz) }} €</td>
+    <td>{{ "%.2f"|format(summen[farbe].netto) }} €</td>
   </tr>
   {% endfor %}
 </table>

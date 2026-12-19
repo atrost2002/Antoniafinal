@@ -102,11 +102,8 @@ def projektliste(request: Request, auth=Depends(check_auth)):
     for p in projekte:
         p["zahllaeufe"] = []
         for z in db.list_zahllaeufe(p["id"]):
-            recs = db.list_rechnungen(z["id"])
             p["zahllaeufe"].append({
-                "id": z["id"], "name": z["name"], "anzahl": len(recs),
-                "summe_freigegeben": round(sum(r.get("gesamtbetrag") or 0 for r in recs if r.get("status") == "freigegeben"), 2),
-                "summe_nicht_freigegeben": round(sum(r.get("gesamtbetrag") or 0 for r in recs if r.get("status") != "freigegeben"), 2),
+                "id": z["id"], "name": z["name"], "s": _zahllauf_summen(db.list_rechnungen(z["id"])),
             })
     return templates.TemplateResponse(request, "projekte.html", {
         "request": request, "projekte": projekte})
@@ -130,6 +127,7 @@ def projekt_detail(request: Request, pid: int, auth=Depends(check_auth)):
             f: sum(1 for r in rechnungen if (r.get("ampel") or "in_verarbeitung") == f)
             for f in ("rot", "gelb", "gruen", "in_verarbeitung")
         }
+        z["s"] = _zahllauf_summen(rechnungen)
     return templates.TemplateResponse(request, "projekt_detail.html", {
         "request": request, "projekt": projekt, "zahllaeufe": zahllaeufe})
 
@@ -155,7 +153,8 @@ def zahllauf_detail(request: Request, zid: int, auth=Depends(check_auth)):
         return round(sum((r.get(attr) or 0) for r in liste), 2)
 
     summen = {f: {"anzahl": len(l), "gesamt": _sum(l, "gesamtbetrag"),
-                  "insolvenz": _sum(l, "betrag_insolvenzforderung")}
+                  "insolvenz": _sum(l, "betrag_insolvenzforderung"),
+                  "netto": _sum(l, "betrag_zahhlbar")}
               for f, l in uebersicht.items()}
     ungeprueft = sum(1 for r in rechnungen if r.get("status") in UNGEPRUEFTE_STATUS)
     return templates.TemplateResponse(request, "zahllauf_detail.html", {
@@ -337,6 +336,20 @@ def review(rid: int, status: str = Form(...),
 
 
 UNGEPRUEFTE_STATUS = ("offen", "in_verarbeitung", "manuelle_pruefung")
+
+
+def _zahllauf_summen(recs):
+    """Summen pro Zahllauf: brutto/netto und pro Ampel."""
+    def s(key, pred=lambda r: True):
+        return round(sum(r.get(key) or 0 for r in recs if pred(r)), 2)
+    return {
+        "anzahl": len(recs),
+        "brutto": s("gesamtbetrag"),
+        "netto": s("betrag_zahhlbar"),
+        "rot": s("gesamtbetrag", lambda r: r.get("ampel") == "rot"),
+        "gelb": s("gesamtbetrag", lambda r: r.get("ampel") == "gelb"),
+        "gruen": s("gesamtbetrag", lambda r: r.get("ampel") == "gruen"),
+    }
 
 
 def fortschritt(rechnungen):

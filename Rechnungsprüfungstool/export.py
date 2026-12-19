@@ -144,7 +144,7 @@ def export_zahllauf_xlsx(rechnungen, projekt, zahllauf, out_path):
     _detailblatt(wb, "Nicht freigegeben", nicht, projekt, zahllauf)
 
     # Blatt 4: Abzugrenzen (nicht freigegeben UND Insolvenzforderungsbetrag > 0) - nur wenn es welche gibt
-    abzugrenzen = [r for r in nicht if (r.get("betrag_insolvenzforderung") or 0) > 0]
+    abzugrenzen = [r for r in nicht if 0 < (r.get("betrag_insolvenzforderung") or 0) < (r.get("gesamtbetrag") or 0)]
     if not abzugrenzen:
         wb.save(out_path)
         return out_path

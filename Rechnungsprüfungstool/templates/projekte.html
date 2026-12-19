@@ -6,15 +6,17 @@
   {% for p in projekte %}
   <a class="karte karte-gross" href="/projekt/{{ p.id }}">
     <h3>{{ p.name }}</h3>
-    <p class="meta">Datum (Beschluss vorläufiges Verfahren): <strong>{{ p.datum_antragsstellung }}</strong><br>
-       Datum (Beschluss eröffnetes Verfahren): <strong>{{ p.datum_eroeffnung or "–" }}</strong></p>
+    <p class="meta">Stichtag (Beschluss vorläufiges Verfahren): <strong>{{ p.datum_antragsstellung }}</strong><br>
+       Stichtag (Beschluss eröffnetes Verfahren): <strong>{{ p.datum_eroeffnung or "–" }}</strong></p>
     {% if p.zahllaeufe %}
     <div class="zl-vorschau">
       <p class="meta"><strong>Zahlläufe:</strong></p>
       {% for z in p.zahllaeufe %}
-      <p class="meta">• {{ z.name }} ({{ z.anzahl }} Rechnungen) —
-        freigegeben: {{ "%.2f"|format(z.summe_freigegeben) }} €,
-        nicht freigegeben: {{ "%.2f"|format(z.summe_nicht_freigegeben) }} €</p>
+      <p class="meta">• <strong>{{ z.name }}</strong> — {{ z.s.anzahl }} Rechnungen ·
+        brutto {{ "%.2f"|format(z.s.brutto) }} € · netto {{ "%.2f"|format(z.s.netto) }} € ·
+        <span class="ampel ampel-rot">rot {{ "%.2f"|format(z.s.rot) }} €</span>
+        <span class="ampel ampel-gelb">gelb {{ "%.2f"|format(z.s.gelb) }} €</span>
+        <span class="ampel ampel-gruen">grün {{ "%.2f"|format(z.s.gruen) }} €</span></p>
       {% endfor %}
     </div>
     {% endif %}
@@ -28,8 +30,8 @@
 <h2>Projekt anlegen</h2>
 <form method="post" action="/projekte" class="form-karte">
   <label>Name <input name="name" required placeholder="z. B. Insolvenz Müller GmbH"></label>
-  <label>Datum (Beschluss vorläufiges Verfahren) <input type="date" name="antrag" required></label>
-  <label>Datum (Beschluss eröffnetes Verfahren) (optional) <input type="date" name="eroeffnung"></label>
+  <label>Stichtag (Beschluss vorläufiges Verfahren) <input type="date" name="antrag" required></label>
+  <label>Stichtag (Beschluss eröffnetes Verfahren) (optional) <input type="date" name="eroeffnung"></label>
   <button type="submit">Anlegen &amp; öffnen</button>
 </form>
 {% endblock %}
