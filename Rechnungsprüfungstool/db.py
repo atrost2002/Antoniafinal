@@ -113,10 +113,11 @@ def get_zahllauf(zid, path=None):
 def insert_rechnung(zahllauf_id, dateiname, felder, path=None):
     werte = {k: felder.get(k) for k in RECHNUNG_FELDER}
     cols = ",".join(werte.keys())
+    status = felder.get("status", "offen")
     with _conn(path) as c:
         return c.execute(
-            f"INSERT INTO rechnung(zahllauf_id, dateiname, {cols}) VALUES(?, ?, {','.join('?' for _ in werte)})",
-            (zahllauf_id, dateiname, *werte.values()),
+            f"INSERT INTO rechnung(zahllauf_id, dateiname, status, {cols}) VALUES(?, ?, ?, {','.join('?' for _ in werte)})",
+            (zahllauf_id, dateiname, status, *werte.values()),
         ).lastrowid
 
 
@@ -128,6 +129,19 @@ def list_rechnungen(zahllauf_id, path=None):
 def get_rechnung(rid, path=None):
     with _conn(path) as c:
         return _one(c, "SELECT * FROM rechnung WHERE id=?", (rid,))
+
+
+def update_rechnung_felder(rid, felder, path=None):
+    sets, args = [], []
+    for k in RECHNUNG_FELDER + ["status"]:
+        if k in felder:
+            sets.append(f"{k}=?")
+            args.append(felder[k])
+    if not sets:
+        return
+    args.append(rid)
+    with _conn(path) as c:
+        c.execute(f"UPDATE rechnung SET {','.join(sets)} WHERE id=?", args)
 
 
 def update_review(rid, status, korrektur=None, felder=None, path=None):

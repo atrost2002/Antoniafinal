@@ -7,7 +7,7 @@
 <h2>Übersicht</h2>
 <table>
   <tr><th> Ampel </th><th>Anzahl</th><th>Summe gesamt</th><th>davon Insolvenzforderung</th></tr>
-  {% for farbe in ["rot", "gelb", "gruen"] %}
+  {% for farbe in ["rot", "gelb", "gruen", "in_verarbeitung"] %}
   <tr>
     <td><span class="ampel ampel-{{ farbe }}">{{ farbe }}</span></td>
     <td>{{ summen[farbe].anzahl }}</td>
@@ -36,7 +36,7 @@
     <td>{{ "%.2f"|format(r.gesamtbetrag or 0) }} €</td>
     <td>{{ "%.2f"|format(r.betrag_insolvenzforderung or 0) }} €</td>
     <td>{{ "%.2f"|format(r.betrag_zahhlbar or 0) }} €</td>
-    <td><span class="ampel ampel-{{ r.ampel }}">{{ r.ampel }}</span></td>
+    <td>{% if r.status == "in_verarbeitung" %}<span class="ampel ampel-in_verarbeitung">in Verarbeitung</span>{% else %}<span class="ampel ampel-{{ r.ampel }}">{{ r.ampel }}</span>{% endif %}</td>
     <td>{{ r.status }}</td>
     <td><a href="/rechnung/{{ r.id }}">review</a></td>
   </tr>

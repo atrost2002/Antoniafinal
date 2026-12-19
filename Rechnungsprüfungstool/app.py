@@ -4,7 +4,7 @@ import secrets
 import shutil
 from datetime import date
 
-from fastapi import Depends, FastAPI, File, Form, Request, UploadFile
+from fastapi import BackgroundTasks, Depends, FastAPI, File, Form, Request, UploadFile
 from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
 from fastapi.security import HTTPBasic, HTTPBasicCredentials
 from fastapi.staticfiles import StaticFiles
@@ -90,7 +90,11 @@ def pruefe_rechnung(projekt, f):
 
 @app.get("/", response_class=HTMLResponse)
 def projektliste(request: Request, auth=Depends(check_auth)):
-    return templates.TemplateResponse(request, "projekte.html", { "projekte": db.list_projekte()})
+    projekte = db.list_projekte()
+    for p in projekte:
+        p["anzahl_zahllaeufe"] = len(db.list_zahllaeufe(p["id"]))
+    return templates.TemplateResponse(request, "projekte.html", {
+        "request": request, "projekte": projekte})
 
 
 @app.post("/projekte")
@@ -103,8 +107,16 @@ def projekt_anlegen(name: str = Form(...), antrag: str = Form(...),
 @app.get("/projekt/{pid}", response_class=HTMLResponse)
 def projekt_detail(request: Request, pid: int, auth=Depends(check_auth)):
     projekt = db.get_projekt(pid)
-    return templates.TemplateResponse(request, "projekt_detail.html", { "projekt": projekt,
-        "zahllaeufe": db.list_zahllaeufe(pid)})
+    zahllaeufe = db.list_zahllaeufe(pid)
+    for z in zahllaeufe:
+        rechnungen = db.list_rechnungen(z["id"])
+        z["anzahl_rechnungen"] = len(rechnungen)
+        z["ampeln"] = {
+            f: sum(1 for r in rechnungen if (r.get("ampel") or "in_verarbeitung") == f)
+            for f in ("rot", "gelb", "gruen", "in_verarbeitung")
+        }
+    return templates.TemplateResponse(request, "projekt_detail.html", {
+        "request": request, "projekt": projekt, "zahllaeufe": zahllaeufe})
 
 
 @app.post("/projekt/{pid}/zahllaeufe")
@@ -119,9 +131,10 @@ def zahllauf_detail(request: Request, zid: int, auth=Depends(check_auth)):
     z = db.get_zahllauf(zid)
     projekt = db.get_projekt(z["projekt_id"])
     rechnungen = db.list_rechnungen(zid)
-    uebersicht = {"rot": [], "gelb": [], "gruen": []}
+    uebersicht = {"rot": [], "gelb": [], "gruen": [], "in_verarbeitung": []}
     for r in rechnungen:
-        uebersicht.setdefault(r.get("ampel") or "gelb", []).append(r)
+        key = r.get("ampel") or ("in_verarbeitung" if r.get("status") == "in_verarbeitung" else "gelb")
+        uebersicht.setdefault(key, []).append(r)
 
     def _sum(liste, attr):
         return round(sum((r.get(attr) or 0) for r in liste), 2)
@@ -134,26 +147,39 @@ def zahllauf_detail(request: Request, zid: int, auth=Depends(check_auth)):
         "rechnungen": rechnungen, "uebersicht": uebersicht, "summen": summen})
 
 
-@app.post("/zahllauf/{zid}/upload")
-async def upload(zid: int, files: list[UploadFile] = File(...),
-                 auth=Depends(check_auth)):
-    ziel_dir = os.path.join(UPLOAD_DIR, str(zid))
-    os.makedirs(ziel_dir, exist_ok=True)
-    z = db.get_zahllauf(zid)
-    projekt = db.get_projekt(z["projekt_id"])
-    for uf in files:
-        path = os.path.join(ziel_dir, uf.filename)
-        with open(path, "wb") as f:
-            shutil.copyfileobj(uf.file, f)
+def verarbeite_upload(zid, dateinamen, projekt_id):
+    """Läuft im Hintergrund: KI-Extraktion + Prüfung pro hochgeladener Datei."""
+    projekt = db.get_projekt(projekt_id)
+    for dateiname, rid in dateinamen:
+        path = os.path.join(UPLOAD_DIR, str(zid), dateiname)
         try:
             extrahiert = extract_file(path)
         except Exception as e:
             extrahiert = [{"unsicher": True, "anmerkung":
                            f"Manuelle Pruefung noetig: Datei nicht lesbar ({type(e).__name__})."}]
-        for f in extrahiert:
+        for i, f in enumerate(extrahiert):
             felder = pruefe_rechnung(projekt, f)
             felder["status"] = "manuelle_pruefung" if f.get("unsicher") else "offen"
-            db.insert_rechnung(zid, uf.filename, felder)
+            if i == 0:
+                db.update_rechnung_felder(rid, felder)
+            else:
+                db.insert_rechnung(zid, dateiname, felder)
+
+
+@app.post("/zahllauf/{zid}/upload")
+async def upload(zid: int, background_tasks: BackgroundTasks,
+                 files: list[UploadFile] = File(...), auth=Depends(check_auth)):
+    ziel_dir = os.path.join(UPLOAD_DIR, str(zid))
+    os.makedirs(ziel_dir, exist_ok=True)
+    z = db.get_zahllauf(zid)
+    dateinamen = []
+    for uf in files:
+        path = os.path.join(ziel_dir, uf.filename)
+        with open(path, "wb") as f:
+            shutil.copyfileobj(uf.file, f)
+        rid = db.insert_rechnung(zid, uf.filename, {"status": "in_verarbeitung"})
+        dateinamen.append((uf.filename, rid))
+    background_tasks.add_task(verarbeite_upload, zid, dateinamen, z["projekt_id"])
     return RedirectResponse(f"/zahllauf/{zid}", status_code=303)
 
 
