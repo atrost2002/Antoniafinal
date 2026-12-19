@@ -16,7 +16,22 @@
   </tr>
   {% endfor %}
 </table>
-<p><a href="/zahllauf/{{ zahllauf.id }}/export.xlsx">Excel-Export herunterladen</a></p>
+<p>
+  <a class="btn" href="/zahllauf/{{ zahllauf.id }}/dateien">Dateien durchklicken &amp; prüfen</a>
+  {% if ungeprueft > 0 %}
+  <span class="export-hinweis">Excel-Export erst möglich, wenn alle {{ ungeprueft }} offenen Anmerkungen geprüft wurden</span>
+  {% else %}
+  <a class="btn-export" href="/zahllauf/{{ zahllauf.id }}/export.xlsx">Excel-Export herunterladen</a>
+  {% endif %}
+</p>
+
+<div class="legende">
+  <strong>Legende:</strong>
+  <span class="ampel ampel-rot">rot</span> Insolvenzforderung — Leistungsdatum vor Stichtag (ggf. taggenaue Abgrenzung), darf nicht gezahlt werden
+  · <span class="ampel ampel-gelb">gelb</span> Prüffall — nicht eindeutig zuordenbar
+  · <span class="ampel ampel-gruen">grün</span> eindeutig laufendes Verfahren (ab Stichtag bis heute)
+  · <span class="ampel ampel-in_verarbeitung">in Verarbeitung</span> KI liest die Datei gerade
+</div>
 
 <h2>Rechnungen hochladen</h2>
 <form method="post" action="/zahllauf/{{ zahllauf.id }}/upload" enctype="multipart/form-data">

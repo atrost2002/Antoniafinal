@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Excel-Export noch nicht möglich</h1>
+<p>Der Export wird erst erstellt, wenn <strong>alle Anmerkungen manuell geprüft</strong> wurden.
+   Aktuell sind noch <strong>{{ anzahl }} von {{ gesamt }}</strong> Rechnungen ungeprüft
+   (Status „offen“, „in Verarbeitung“ oder „manuelle Prüfung“).</p>
+<p>Bitte in der <a href="/zahllauf/{{ zahllauf.id }}/dateien">Datei-Ansicht</a> jede Rechnung durchklicken,
+   die Anmerkung prüfen und auf <strong>Bestätigen</strong> klicken (oder korrigieren).</p>
+<p><a class="btn" href="/zahllauf/{{ zahllauf.id }}/dateien">Zur Datei-Ansicht</a>
+   <a class="btn" href="/zahllauf/{{ zahllauf.id }}">Zurück zum Zahllauf</a></p>
+{% endblock %}

@@ -1,7 +1,9 @@
 """KI-Extraktion: alle Seiten eines PDFs/Bilds per Mistral Vision auslesen.
 
-Sammel-PDFs werden anhand erkannter Rechnungsgrenzen in Einzelrechnungen gesplittet.
-Der API-Key kommt aus MISTRAL_API_KEY (Env) oder ~/.vibe/.env und wird nie geloggt.
+Alle Seiten gehen in EINEM Vision-Call an das Modell (JSON-Array, ein Objekt pro
+Seite). Sammel-PDFs werden anhand erkannter Rechnungsgrenzen in Einzelrechnungen
+gesplittet. Der API-Key kommt aus MISTRAL_API_KEY (Env) oder ~/.vibe/.env und wird
+nie geloggt.
 """
 import base64
 import json
@@ -11,28 +13,32 @@ import re
 import pymupdf
 
 EXTRAKTION_PROMPT = """Du bist Experte fuer Rechnungspruefung im Insolvenzrecht.
-Analysiere ALLE angehängten Seiten (Rechnung inkl. Anhänge wie Lieferscheine,
-Mails, Stempel und handschriftliche Notizen). Seite {seitenindex} von {gesamtseiten}.
+Analysiere ALLE {n} angehängten Seiten (Rechnung inkl. Anhänge wie Lieferscheine,
+Mails, Stempel und handschriftliche Notizen). Seite 1 bis {n}.
 
-Suche zuerst nach dem Leistungsdatum/-zeitraum (auch Lieferdatum, Zeitpunkt etc. -
-meist dasselbe). Steht "Lieferdatum entspricht Rechnungsdatum", ist das Rechnungsdatum
-das Leistungsdatum. Werte auch Daten in Leistungsnachweisen aus, die auf das
-Leistungsdatum rückschliessen lassen.
+Suche pro Seite zuerst nach dem Leistungsdatum/-zeitraum (auch Lieferdatum,
+Zeitpunkt etc. - meist dasselbe). Steht "Lieferdatum entspricht Rechnungsdatum",
+ist das Rechnungsdatum das Leistungsdatum. Werte auch Daten in
+Leistungsnachweisen aus, die auf das Leistungsdatum rückschliessen lassen.
+Markiere Seiten, auf denen eine NEUE Rechnung beginnt (neue Rechnungsnummer/Kopf).
 
-Gib NUR ein JSON-Objekt zurueck:
-{
-  "neue_rechnung_beginnt": true/false,   // startet auf dieser Seite eine NEUE Rechnung?
-  "rechnungsnummer": "..." oder null,
-  "rechnungsdatum": "JJJJ-MM-TT" oder null,
-  "leistungsdatum_text": "Originaltext z.B. 'Oktober 2026'" oder null,
-  "leistungs_start": "JJJJ-MM-TT" oder null,
-  "leistungs_ende": "JJJJ-MM-TT" oder null,
-  "gesamtbetrag": Zahl oder null,
-  "abgegrenzter_betrag": Zahl oder null,
-  "widerspruch": "konkrete Beschreibung, wenn Anhang von der Rechnung abweicht" oder null,
-  "unsicher": true/false,
-  "anmerkung": "deine Anmerkung/Einschaetzung, worauf sie sich bezieht"
-}
+Gib NUR ein JSON-Array zurueck, ein Objekt pro Seite, in Seitenreihenfolge:
+[
+  {
+    "seite": 1,
+    "neue_rechnung_beginnt": true/false,
+    "rechnungsnummer": "..." oder null,
+    "rechnungsdatum": "JJJJ-MM-TT" oder null,
+    "leistungsdatum_text": "Originaltext z.B. 'Oktober 2026'" oder null,
+    "leistungs_start": "JJJJ-MM-TT" oder null,
+    "leistungs_ende": "JJJJ-MM-TT" oder null,
+    "gesamtbetrag": Zahl oder null,
+    "abgegrenzter_betrag": Zahl oder null,
+    "widerspruch": "konkrete Beschreibung, wenn Anhang von der Rechnung abweicht" oder null,
+    "unsicher": true/false,
+    "anmerkung": "deine Anmerkung/Einschaetzung, worauf sie sich bezieht"
+  }
+]
 """
 
 BILD_EXT = {".png", ".jpg", ".jpeg", ".webp", ".tif", ".tiff", ".bmp"}
@@ -73,10 +79,27 @@ def _seiten_als_b64_bilder(path):
     return bilder
 
 
-def _vision_json(prompt, images, seitenindex, vision_fn=None, client=None):
-    """Ein Vision-Call; gibt geparstes JSON-dict zurück. vision_fn für Tests."""
+def _parse_json_antwort(raw):
+    if isinstance(raw, list) and all(isinstance(x, dict) for x in raw):
+        return raw  # vision_fn (Tests) liefert direkt die Seitenliste
+    if isinstance(raw, dict) and isinstance(raw.get("seiten"), list):
+        return raw["seiten"]
+    text = raw if isinstance(raw, str) else str(raw or "")
+    text = text.strip()
+    if text.startswith("```"):
+        text = re.sub(r"^```[a-z]*\n?", "", text)
+        text = re.sub(r"\n?```$", "", text)
+    m = re.search(r"\[.*\]", text, re.S)
+    if m:
+        return json.loads(m.group(0))
+    m = re.search(r"\{.*\}", text, re.S)
+    return [json.loads(m.group(0))] if m else []
+
+
+def _vision_call(prompt, images, vision_fn, client):
+    """Ein Vision-Call; Rohantwort der API bzw. vision_fn (Tests)."""
     if vision_fn is not None:
-        return vision_fn(prompt, images, seitenindex)
+        return vision_fn(prompt, images)
     from mistralai.client import Mistral
     if client is None:
         client = Mistral(api_key=_load_api_key())
@@ -90,33 +113,32 @@ def _vision_json(prompt, images, seitenindex, vision_fn=None, client=None):
         response_format={"type": "json_object"},
     )
     raw = resp.choices[0].message.content
-    if isinstance(raw, list):  # SDK v3: content ist eine Liste von Chunks
-        text = "".join(c.get("text", "") if isinstance(c, dict) else getattr(c, "text", "") for c in raw)
-    else:
-        text = raw or ""
-    text = text.strip()
-    if text.startswith("```"):
-        text = re.sub(r"^```[a-z]*\n?", "", text)
-        text = re.sub(r"\n?```$", "", text)
-    m = re.search(r"\{.*\}", text, re.S)
-    return json.loads(m.group(0) if m else text)
+    if isinstance(raw, list):  # SDK v3: Liste von Chunks (ThinkChunk/TextChunk)
+        return "".join(c.get("text", "") if isinstance(c, dict) else getattr(c, "text", "") for c in raw)
+    return raw or ""
 
 
 def extract_file(path, vision_fn=None, client=None):
     """Extrahiert aus einer Datei eine Liste von Rechnungs-Dicts (Sammel-PDF -> mehrere)."""
     bilder = _seiten_als_b64_bilder(path)
     gesamt = len(bilder)
-    gruppen = []  # Liste von dicts
+    prompt = EXTRAKTION_PROMPT.replace("{n}", str(gesamt))
+    try:
+        seiten_daten = _parse_json_antwort(_vision_call(prompt, bilder, vision_fn, client))
+        if not isinstance(seiten_daten, list):
+            seiten_daten = [seiten_daten]
+    except Exception as e:
+        seiten_daten = [{
+            "seite": i + 1, "neue_rechnung_beginnt": True, "unsicher": True,
+            "anmerkung": f"Manuelle Pruefung noetig: KI-Extraktion fehlgeschlagen ({type(e).__name__}).",
+        } for i in range(gesamt)]
+
+    gruppen = []
     akt = None
-    for i, img in enumerate(bilder):
-        prompt = (EXTRAKTION_PROMPT
-                  .replace("{seitenindex}", str(i + 1))
-                  .replace("{gesamtseiten}", str(gesamt)))
-        try:
-            daten = _vision_json(prompt, [img], i, vision_fn=vision_fn, client=client)
-        except Exception as e:
-            daten = {"neue_rechnung_beginnt": True, "unsicher": True,
-                     "anmerkung": f"Manuelle Pruefung noetig: KI-Extraktion auf Seite {i+1} fehlgeschlagen ({type(e).__name__})."}
+    for i, daten in enumerate(seiten_daten):
+        if not isinstance(daten, dict):
+            daten = {}
+        daten.setdefault("seite", i + 1)
         if akt is None or daten.get("neue_rechnung_beginnt"):
             akt = {"seiten_start": i + 1, "seiten_ende": i + 1, "felder": {},
                    "widerspruch": None, "unsicher": False, "anmerkung": []}

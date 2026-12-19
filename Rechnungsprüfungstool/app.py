@@ -142,28 +142,35 @@ def zahllauf_detail(request: Request, zid: int, auth=Depends(check_auth)):
     summen = {f: {"anzahl": len(l), "gesamt": _sum(l, "gesamtbetrag"),
                   "insolvenz": _sum(l, "betrag_insolvenzforderung")}
               for f, l in uebersicht.items()}
+    ungeprueft = sum(1 for r in rechnungen if r.get("status") in UNGEPRUEFTE_STATUS)
     return templates.TemplateResponse(request, "zahllauf_detail.html", {
         "request": request, "projekt": projekt, "zahllauf": z,
-        "rechnungen": rechnungen, "uebersicht": uebersicht, "summen": summen})
+        "rechnungen": rechnungen, "uebersicht": uebersicht, "summen": summen,
+        "ungeprueft": ungeprueft})
+
+
+def _verarbeite_eine_datei(zid, projekt, dateiname, rid):
+    path = os.path.join(UPLOAD_DIR, str(zid), dateiname)
+    try:
+        extrahiert = extract_file(path)
+    except Exception as e:
+        extrahiert = [{"unsicher": True, "anmerkung":
+                       f"Manuelle Pruefung noetig: Datei nicht lesbar ({type(e).__name__})."}]
+    for i, f in enumerate(extrahiert):
+        felder = pruefe_rechnung(projekt, f)
+        felder["status"] = "manuelle_pruefung" if f.get("unsicher") else "offen"
+        if i == 0:
+            db.update_rechnung_felder(rid, felder)
+        else:
+            db.insert_rechnung(zid, dateiname, felder)
 
 
 def verarbeite_upload(zid, dateinamen, projekt_id):
-    """Läuft im Hintergrund: KI-Extraktion + Prüfung pro hochgeladener Datei."""
+    """Läuft im Hintergrund: KI-Extraktion + Prüfung, Dateien parallel."""
+    from concurrent.futures import ThreadPoolExecutor
     projekt = db.get_projekt(projekt_id)
-    for dateiname, rid in dateinamen:
-        path = os.path.join(UPLOAD_DIR, str(zid), dateiname)
-        try:
-            extrahiert = extract_file(path)
-        except Exception as e:
-            extrahiert = [{"unsicher": True, "anmerkung":
-                           f"Manuelle Pruefung noetig: Datei nicht lesbar ({type(e).__name__})."}]
-        for i, f in enumerate(extrahiert):
-            felder = pruefe_rechnung(projekt, f)
-            felder["status"] = "manuelle_pruefung" if f.get("unsicher") else "offen"
-            if i == 0:
-                db.update_rechnung_felder(rid, felder)
-            else:
-                db.insert_rechnung(zid, dateiname, felder)
+    with ThreadPoolExecutor(max_workers=4) as ex:
+        list(ex.map(lambda t: _verarbeite_eine_datei(zid, projekt, t[0], t[1]), dateinamen))
 
 
 @app.post("/zahllauf/{zid}/upload")
@@ -183,6 +190,42 @@ async def upload(zid: int, background_tasks: BackgroundTasks,
     return RedirectResponse(f"/zahllauf/{zid}", status_code=303)
 
 
+@app.get("/zahllauf/{zid}/dateien", response_class=HTMLResponse)
+def dateien(request: Request, zid: int, ampel: str = "alle", auth=Depends(check_auth)):
+    z = db.get_zahllauf(zid)
+    projekt = db.get_projekt(z["projekt_id"])
+    rechnungen = db.list_rechnungen(zid)
+    counts = {"alle": len(rechnungen), "rot": 0, "gelb": 0, "gruen": 0, "in_verarbeitung": 0}
+    for r in rechnungen:
+        key = r.get("ampel") or ("in_verarbeitung" if r.get("status") == "in_verarbeitung" else "gelb")
+        counts[key if key in counts else "gelb"] = counts.get(key if key in counts else "gelb", 0) + 1
+    if ampel in ("rot", "gelb", "gruen", "in_verarbeitung"):
+        gefiltert = [r for r in rechnungen
+                     if (r.get("ampel") or ("in_verarbeitung" if r.get("status") == "in_verarbeitung" else "gelb")) == ampel]
+    else:
+        gefiltert = rechnungen
+        ampel = "alle"
+    return templates.TemplateResponse(request, "dateien.html", {
+        "request": request, "projekt": projekt, "zahllauf": z,
+        "rechnungen": gefiltert, "ampel": ampel, "counts": counts})
+
+
+@app.get("/rechnung/{rid}/datei")
+def rechnung_datei(rid: int, auth=Depends(check_auth)):
+    r = db.get_rechnung(rid)
+    path = os.path.join(UPLOAD_DIR, str(r["zahllauf_id"]), r["dateiname"])
+    ext = os.path.splitext(r["dateiname"])[1].lower()
+    media = "application/pdf" if ext == ".pdf" else "image/*"
+    return FileResponse(path, media_type=media, filename=r["dateiname"])
+
+
+@app.post("/rechnung/{rid}/bestaetigen")
+def bestaetigen(rid: int, auth=Depends(check_auth)):
+    r = db.get_rechnung(rid)
+    db.update_review(rid, "bestaetigt")
+    return RedirectResponse(f"/zahllauf/{r['zahllauf_id']}/dateien", status_code=303)
+
+
 @app.get("/rechnung/{rid}", response_class=HTMLResponse)
 def rechnung_detail(request: Request, rid: int, auth=Depends(check_auth)):
     r = db.get_rechnung(rid)
@@ -197,28 +240,39 @@ def review(rid: int, status: str = Form(...),
            ampel: str = Form(""), ki_anmerkung: str = Form(""),
            auth=Depends(check_auth)):
     r = db.get_rechnung(rid)
-    betrag = None
-    try:
-        betrag = float(gesamtbetrag.replace(",", ".")) if gesamtbetrag else None
-    except ValueError:
-        betrag = None
-    felder = {
-        "rechnungsnummer": rechnungsnummer or None,
-        "rechnungsdatum": rechnungsdatum or None,
-        "leistungsdatum_text": leistungsdatum_text or None,
-        "gesamtbetrag": betrag,
-        "ampel": ampel or None,
-        "ki_anmerkung": ki_anmerkung or None,
-    }
-    db.update_review(rid, status, korrektur=felder, felder=felder)
-    return RedirectResponse(f"/zahllauf/{r['zahllauf_id']}", status_code=303)
+    felder = {}
+    if rechnungsnummer:
+        felder["rechnungsnummer"] = rechnungsnummer
+    if rechnungsdatum:
+        felder["rechnungsdatum"] = rechnungsdatum
+    if leistungsdatum_text:
+        felder["leistungsdatum_text"] = leistungsdatum_text
+    if gesamtbetrag:
+        try:
+            felder["gesamtbetrag"] = float(gesamtbetrag.replace(",", "."))
+        except ValueError:
+            pass
+    if ampel:
+        felder["ampel"] = ampel
+    if ki_anmerkung:
+        felder["ki_anmerkung"] = ki_anmerkung
+    db.update_review(rid, status, korrektur=felder or None, felder=felder or None)
+    return RedirectResponse(f"/zahllauf/{r['zahllauf_id']}/dateien", status_code=303)
+
+
+UNGEPRUEFTE_STATUS = ("offen", "in_verarbeitung", "manuelle_pruefung")
 
 
 @app.get("/zahllauf/{zid}/export.xlsx")
-def export_xlsx(zid: int, auth=Depends(check_auth)):
+def export_xlsx(request: Request, zid: int, auth=Depends(check_auth)):
     z = db.get_zahllauf(zid)
     projekt = db.get_projekt(z["projekt_id"])
     rechnungen = db.list_rechnungen(zid)
+    ungeprueft = [r for r in rechnungen if r.get("status") in UNGEPRUEFTE_STATUS]
+    if ungeprueft:
+        return templates.TemplateResponse(request, "export_blockiert.html", {
+            "request": request, "zahllauf": z, "anzahl": len(ungeprueft),
+            "gesamt": len(rechnungen)}, status_code=409)
     out = os.path.join(UPLOAD_DIR, f"export_zahllauf_{zid}.xlsx")
     export_mod.export_zahllauf_xlsx(rechnungen, projekt, z, out)
     return FileResponse(out, media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",

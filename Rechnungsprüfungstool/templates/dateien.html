@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Dateien: {{ zahllauf.name }}</h1>
+<p><a href="/zahllauf/{{ zahllauf.id }}">← Zurück zur Übersicht / Review</a> · Projekt: {{ projekt.name }}</p>
+
+<div class="filter-leiste">
+  <span>Filter:</span>
+  <a class="filter {% if ampel == 'alle' %}aktiv{% endif %}" href="/zahllauf/{{ zahllauf.id }}/dateien">alle ({{ counts.alle }})</a>
+  <a class="filter ampel-rot {% if ampel == 'rot' %}aktiv{% endif %}" href="/zahllauf/{{ zahllauf.id }}/dateien?ampel=rot">rot ({{ counts.rot }})</a>
+  <a class="filter ampel-gelb {% if ampel == 'gelb' %}aktiv{% endif %}" href="/zahllauf/{{ zahllauf.id }}/dateien?ampel=gelb">gelb ({{ counts.gelb }})</a>
+  <a class="filter ampel-gruen {% if ampel == 'gruen' %}aktiv{% endif %}" href="/zahllauf/{{ zahllauf.id }}/dateien?ampel=gruen">grün ({{ counts.gruen }})</a>
+  <a class="filter ampel-in_verarbeitung {% if ampel == 'in_verarbeitung' %}aktiv{% endif %}" href="/zahllauf/{{ zahllauf.id }}/dateien?ampel=in_verarbeitung">in Verarbeitung ({{ counts.in_verarbeitung }})</a>
+</div>
+
+{% for r in rechnungen %}
+<div class="datei-karte">
+  <p><strong>{{ r.dateiname }}</strong> (Seiten: {{ r.seitenanzahl or "?" }})
+    {% if r.status == "in_verarbeitung" %}<span class="ampel ampel-in_verarbeitung">in Verarbeitung</span>
+    {% else %}<span class="ampel ampel-{{ r.ampel }}">{{ r.ampel }}</span>{% endif %}
+    <span class="badge">{{ r.status }}</span>
+  </p>
+  <p>Rechnungsnr.: {{ r.rechnungsnummer or "–" }} · Leistungsdatum/-zeitraum: {{ r.leistungsdatum_text or "–" }}
+     · Betrag: {{ "%.2f"|format(r.gesamtbetrag or 0) }} €
+     {% if r.betrag_insolvenzforderung is not none %}· Insolvenzforderung: {{ "%.2f"|format(r.betrag_insolvenzforderung) }} €{% endif %}</p>
+  <p class="hinweis"><strong>KI-Anmerkung:</strong> {{ r.ki_anmerkung or "–" }}</p>
+  <p>
+    <a class="btn" href="/rechnung/{{ r.id }}/datei" target="_blank">Datei öffnen (PDF)</a>
+    {% if r.status != "in_verarbeitung" %}
+    <form method="post" action="/rechnung/{{ r.id }}/bestaetigen" style="display:inline">
+      <button class="btn btn-ok" type="submit">Bestätigen</button>
+    </form>
+    <a class="btn" href="/rechnung/{{ r.id }}">Korrigieren…</a>
+    {% endif %}
+  </p>
+</div>
+{% else %}
+<p>Keine Dateien für diesen Filter.</p>
+{% endfor %}
+{% endblock %}

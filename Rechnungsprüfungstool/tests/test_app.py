@@ -71,14 +71,34 @@ def test_kompletter_durchlauf(monkeypatch):
     r = client.get(f"/rechnung/{rid}", auth=AUTH)
     assert r.status_code == 200 and "R-1001" in r.text
 
-    r = client.post(f"/rechnung/{rid}/review",
-                    data={"status": "bestaetigt", "rechnungsnummer": "R-1001",
-                          "rechnungsdatum": "2026-10-05", "leistungsdatum_text": "Oktober 2026",
-                          "gesamtbetrag": "3100.0", "ampel": "rot", "ki_anmerkung": "OK"},
-                    auth=AUTH, follow_redirects=False)
+    # Export vor Prüfung blockiert
+    r = client.get(f"/zahllauf/{zid}/export.xlsx", auth=AUTH)
+    assert r.status_code == 409
+
+    # Datei-Ansicht + Filter + PDF + Direkt-Bestaetigen
+    r = client.get(f"/zahllauf/{zid}/dateien", auth=AUTH)
+    assert r.status_code == 200 and "r1.pdf" in r.text
+    r = client.get(f"/zahllauf/{zid}/dateien?ampel=rot", auth=AUTH)
+    assert r.status_code == 200 and "r1.pdf" in r.text
+    r = client.get(f"/zahllauf/{zid}/dateien?ampel=gruen", auth=AUTH)
+    assert r.status_code == 200 and "r1.pdf" not in r.text
+    r = client.get(f"/rechnung/{rid}/datei", auth=AUTH)
+    assert r.status_code == 200 and r.headers["content-type"] == "application/pdf"
+    r = client.post(f"/rechnung/{rid}/bestaetigen", auth=AUTH, follow_redirects=False)
     assert r.status_code in (302, 303)
     assert db.get_rechnung(rid)["status"] == "bestaetigt"
 
+    # Review mit Korrektur
+    r = client.post(f"/rechnung/{rid}/review",
+                    data={"status": "korrigiert", "rechnungsnummer": "R-1001-korr",
+                          "rechnungsdatum": "", "leistungsdatum_text": "",
+                          "gesamtbetrag": "", "ampel": "", "ki_anmerkung": ""},
+                    auth=AUTH, follow_redirects=False)
+    assert r.status_code in (302, 303)
+    assert db.get_rechnung(rid)["status"] == "korrigiert"
+    assert db.get_rechnung(rid)["rechnungsnummer"] == "R-1001-korr"
+
+    # Export nach kompletter Prüfung freigegeben
     r = client.get(f"/zahllauf/{zid}/export.xlsx", auth=AUTH)
     assert r.status_code == 200
     assert "spreadsheetml" in r.headers["content-type"]

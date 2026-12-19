@@ -29,25 +29,34 @@ RECHNUNGEN = [
 ]
 
 
-def test_export_xlsx(tmp_path):
+def test_export_xlsx_gruppiert_und_farbig(tmp_path):
     out = str(tmp_path / "export.xlsx")
-    result = export_zahllauf_xlsx(RECHNUNGEN, PROJEKT, ZAHLLAUF, out)
-    assert result == out
+    export_zahllauf_xlsx(RECHNUNGEN, PROJEKT, ZAHLLAUF, out)
     wb = load_workbook(out)
     ws = wb.active
     assert ws.title.startswith("Zahllauf")
-    header = [c.value for c in ws[6]]
-    assert header == SPALTEN
-    # Kopfblock mit Projekt/Zahllauf-Infos
-    assert any("Insolvenz Müller GmbH" in str(c.value) for row in ws.iter_rows(min_row=1, max_row=5) for c in row if c.value)
-    # Datenzeilen
-    rows = list(ws.iter_rows(min_row=7, values_only=True))
-    assert len(rows) == 2
-    r1 = rows[0]
-    assert r1[SPALTEN.index("Rechnungsnummer")] == "R-1001"
+
+    alle = [[c.value for c in row] for row in ws.iter_rows()]
+    header_idx = next(i for i, row in enumerate(alle) if row[0] == "Rechnungsnummer")
+    assert alle[header_idx] == SPALTEN
+    assert any("Insolvenz Müller GmbH" in str(c) for row in alle[:5] for c in row if c)
+
+    # Reihenfolge: rot-Gruppe vor gruen-Gruppe; Summenzeilen vorhanden
+    texte = [str(row[0]) for row in alle]
+    assert any("ROT" in t for t in texte)
+    assert any(t.startswith("Summe rot") for t in texte)
+    assert any(t.startswith("Summe gruen") for t in texte)
+    idx_rot = next(i for i, t in enumerate(texte) if "ROT" in t)
+    idx_gruen = next(i for i, t in enumerate(texte) if "GRUEN" in t)
+    assert idx_rot < idx_gruen
+
+    # Datenzeilen mit korrekten Werten
+    daten = [row for row in alle if row[0] in ("R-1001", "R-1002")]
+    assert len(daten) == 2
+    r1 = daten[0]
     assert r1[SPALTEN.index("Betrag Insolvenzforderung")] == 800.0
     assert r1[SPALTEN.index("Betrag zahlbar")] == 2300.0
     assert r1[SPALTEN.index("Ampel")] == "rot"
-    assert r1[SPALTEN.index("Review-Status")] == "bestaetigt"
-    r2 = rows[1]
-    assert r2[SPALTEN.index("Ampel")] == "gruen"
+    # Betragsformat gesetzt
+    betrag_col = SPALTEN.index("Gesamtbetrag") + 1
+    assert ws.cell(row=alle.index(r1) + 1, column=betrag_col).number_format == "#,##0.00 €"

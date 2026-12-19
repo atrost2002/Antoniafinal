@@ -1,5 +1,6 @@
-"""Excel-Export pro Zahllauf (openpyxl)."""
+"""Excel-Export pro Zahllauf (openpyxl): nach Ampel gruppiert, farbig, mit Summen."""
 import json
+from datetime import date
 
 from openpyxl import Workbook
 from openpyxl.styles import Font, PatternFill
@@ -13,11 +14,34 @@ SPALTEN = [
     "Dateiname", "Upload-Zeitpunkt",
 ]
 
+AMPEL_REIHENFOLGE = ["rot", "gelb", "gruen", "in_verarbeitung"]
+
 AMPEL_FARBEN = {
     "rot": "FFC7CE",
     "gelb": "FFEB9C",
     "gruen": "C6EFCE",
+    "in_verarbeitung": "E5E7EB",
 }
+AMPEL_FARBEN_HELL = {
+    "rot": "FDE8EA",
+    "gelb": "FFF7DC",
+    "gruen": "E8F6E9",
+    "in_verarbeitung": "F3F4F6",
+}
+AMPEL_LABEL = {
+    "rot": "ROT - Insolvenzforderung (nicht zahlen)",
+    "gelb": "GELB - Prueffall / nicht eindeutig zuordenbar",
+    "gruen": "GRUEN - laufendes Verfahren (ab Stichtag)",
+    "in_verarbeitung": "IN VERARBEITUNG",
+}
+
+BETRAG_SPALTEN = {"Gesamtbetrag", "Betrag Insolvenzforderung", "Betrag zahlbar"}
+
+
+def _ampel_key(r):
+    if r.get("status") == "in_verarbeitung" and not r.get("ampel"):
+        return "in_verarbeitung"
+    return r.get("ampel") or "gelb"
 
 
 def _korrektur_text(r):
@@ -38,27 +62,55 @@ def export_zahllauf_xlsx(rechnungen, projekt, zahllauf, out_path):
     ws.append(["Antragsstellung", projekt.get("datum_antragsstellung", "")])
     ws.append(["Eröffnung", projekt.get("datum_eroeffnung") or "-"])
     ws.append(["Zahllauf", zahllauf.get("name", "")])
-    ws.append([])  # Leerzeile -> Daten beginnen in Zeile 6
+    ws.append(["Export erstellt am", date.today().isoformat()])
+    ws.append([])
+    header_row = ws.max_row + 1
     ws.append(SPALTEN)
-    for c in ws[6]:
+    for c in ws[header_row]:
         c.font = Font(bold=True)
 
-    for r in rechnungen:
-        ws.append([
-            r.get("rechnungsnummer"), r.get("rechnungsdatum"),
-            r.get("leistungsdatum_text"), r.get("leistungs_start"), r.get("leistungs_ende"),
-            r.get("leistungstage_gesamt"), r.get("leistungstage_vor_stichtag"),
-            r.get("gesamtbetrag"), r.get("betrag_insolvenzforderung"), r.get("betrag_zahhlbar"),
-            r.get("ampel"), r.get("ki_anmerkung"), r.get("status"),
-            _korrektur_text(r), r.get("dateiname"), r.get("upload_am"),
-        ])
+    gruppiert = sorted(rechnungen, key=lambda r: AMPEL_REIHENFOLGE.index(_ampel_key(r)))
 
-    ampel_col = SPALTEN.index("Ampel") + 1
-    for row in ws.iter_rows(min_row=7, min_col=ampel_col, max_col=ampel_col):
-        for c in row:
-            farbe = AMPEL_FARBEN.get(str(c.value))
-            if farbe:
-                c.fill = PatternFill(start_color=farbe, end_color=farbe, fill_type="solid")
+    for farbe in AMPEL_REIHENFOLGE:
+        gruppe = [r for r in gruppiert if _ampel_key(r) == farbe]
+        if not gruppe:
+            continue
+        # Gruppen-Überschrift
+        ws.append([f"{AMPEL_LABEL[farbe]}  ({len(gruppe)} Rechnungen)"])
+        for c in ws[ws.max_row]:
+            c.font = Font(bold=True, color="9C0006" if farbe == "rot" else "000000")
+            c.fill = PatternFill(start_color=AMPEL_FARBEN[farbe], end_color=AMPEL_FARBEN[farbe], fill_type="solid")
+        for r in gruppe:
+            ws.append([
+                r.get("rechnungsnummer"), r.get("rechnungsdatum"),
+                r.get("leistungsdatum_text"), r.get("leistungs_start"), r.get("leistungs_ende"),
+                r.get("leistungstage_gesamt"), r.get("leistungstage_vor_stichtag"),
+                r.get("gesamtbetrag"), r.get("betrag_insolvenzforderung"), r.get("betrag_zahhlbar"),
+                r.get("ampel") or farbe, r.get("ki_anmerkung"), r.get("status"),
+                _korrektur_text(r), r.get("dateiname"), r.get("upload_am"),
+            ])
+            row = ws[ws.max_row]
+            hell = PatternFill(start_color=AMPEL_FARBEN_HELL[farbe], end_color=AMPEL_FARBEN_HELL[farbe], fill_type="solid")
+            for c in row:
+                c.fill = hell
+            ampel_col = SPALTEN.index("Ampel") + 1
+            ws.cell(row=row[0].row, column=ampel_col).fill = PatternFill(
+                start_color=AMPEL_FARBEN[farbe], end_color=AMPEL_FARBEN[farbe], fill_type="solid")
+            ws.cell(row=row[0].row, column=ampel_col).font = Font(bold=True)
+            for name in BETRAG_SPALTEN:
+                ws.cell(row=row[0].row, column=SPALTEN.index(name) + 1).number_format = "#,##0.00 €"
+        # Summenzeile der Gruppe
+        ws.append([f"Summe {farbe}", "", "", "", "",
+                   sum(g.get("leistungstage_gesamt") or 0 for g in gruppe),
+                   sum(g.get("leistungstage_vor_stichtag") or 0 for g in gruppe),
+                   round(sum(g.get("gesamtbetrag") or 0 for g in gruppe), 2),
+                   round(sum(g.get("betrag_insolvenzforderung") or 0 for g in gruppe), 2),
+                   round(sum(g.get("betrag_zahhlbar") or 0 for g in gruppe), 2)])
+        for c in ws[ws.max_row]:
+            c.font = Font(bold=True)
+            c.fill = PatternFill(start_color=AMPEL_FARBEN[farbe], end_color=AMPEL_FARBEN[farbe], fill_type="solid")
+        for name in BETRAG_SPALTEN:
+            ws.cell(row=ws.max_row, column=SPALTEN.index(name) + 1).number_format = "#,##0.00 €"
 
     for i, _ in enumerate(SPALTEN, start=1):
         ws.column_dimensions[get_column_letter(i)].width = 22
