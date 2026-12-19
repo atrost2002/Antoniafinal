@@ -55,8 +55,10 @@ RECHNUNG_FELDER = [
 
 
 def _conn(path=None):
-    c = sqlite3.connect(path or DEFAULT_DB)
+    c = sqlite3.connect(path or DEFAULT_DB, timeout=30)
     c.row_factory = sqlite3.Row
+    c.execute("PRAGMA journal_mode=WAL")
+    c.execute("PRAGMA busy_timeout=30000")
     return c
 
 

@@ -4,7 +4,7 @@ import secrets
 import shutil
 from datetime import date
 
-from fastapi import BackgroundTasks, Depends, FastAPI, File, Form, Request, UploadFile
+from fastapi import Depends, FastAPI, File, Form, Request, UploadFile
 from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
 from fastapi.security import HTTPBasic, HTTPBasicCredentials
 from fastapi.staticfiles import StaticFiles
@@ -152,30 +152,43 @@ def zahllauf_detail(request: Request, zid: int, auth=Depends(check_auth)):
 def _verarbeite_eine_datei(zid, projekt, dateiname, rid):
     path = os.path.join(UPLOAD_DIR, str(zid), dateiname)
     try:
-        extrahiert = extract_file(path)
+        try:
+            extrahiert = extract_file(path)
+        except Exception as e:
+            extrahiert = [{"unsicher": True, "anmerkung":
+                           f"Manuelle Pruefung noetig: Datei nicht lesbar ({type(e).__name__})."}]
+        for i, f in enumerate(extrahiert):
+            felder = pruefe_rechnung(projekt, f)
+            felder["status"] = "manuelle_pruefung" if f.get("unsicher") else "offen"
+            if i == 0:
+                db.update_rechnung_felder(rid, felder)
+            else:
+                db.insert_rechnung(zid, dateiname, felder)
     except Exception as e:
-        extrahiert = [{"unsicher": True, "anmerkung":
-                       f"Manuelle Pruefung noetig: Datei nicht lesbar ({type(e).__name__})."}]
-    for i, f in enumerate(extrahiert):
-        felder = pruefe_rechnung(projekt, f)
-        felder["status"] = "manuelle_pruefung" if f.get("unsicher") else "offen"
-        if i == 0:
-            db.update_rechnung_felder(rid, felder)
-        else:
-            db.insert_rechnung(zid, dateiname, felder)
+        # nie ewig "in_verarbeitung" hängen bleiben
+        try:
+            db.update_rechnung_felder(rid, {
+                "status": "manuelle_pruefung", "ampel": "gelb",
+                "ki_anmerkung": f"Fehler bei der Verarbeitung: {type(e).__name__}: {e}"})
+        except Exception:
+            pass
 
 
 def verarbeite_upload(zid, dateinamen, projekt_id):
-    """Läuft im Hintergrund: KI-Extraktion + Prüfung, Dateien parallel."""
+    """Läuft in eigenem Thread im Hintergrund: KI-Extraktion + Prüfung, Dateien parallel."""
+    import threading
     from concurrent.futures import ThreadPoolExecutor
-    projekt = db.get_projekt(projekt_id)
-    with ThreadPoolExecutor(max_workers=4) as ex:
-        list(ex.map(lambda t: _verarbeite_eine_datei(zid, projekt, t[0], t[1]), dateinamen))
+
+    def _run():
+        projekt = db.get_projekt(projekt_id)
+        with ThreadPoolExecutor(max_workers=4) as ex:
+            list(ex.map(lambda t: _verarbeite_eine_datei(zid, projekt, t[0], t[1]), dateinamen))
+
+    threading.Thread(target=_run, daemon=True).start()
 
 
 @app.post("/zahllauf/{zid}/upload")
-async def upload(zid: int, background_tasks: BackgroundTasks,
-                 files: list[UploadFile] = File(...), auth=Depends(check_auth)):
+async def upload(zid: int, files: list[UploadFile] = File(...), auth=Depends(check_auth)):
     ziel_dir = os.path.join(UPLOAD_DIR, str(zid))
     os.makedirs(ziel_dir, exist_ok=True)
     z = db.get_zahllauf(zid)
@@ -186,7 +199,7 @@ async def upload(zid: int, background_tasks: BackgroundTasks,
             shutil.copyfileobj(uf.file, f)
         rid = db.insert_rechnung(zid, uf.filename, {"status": "in_verarbeitung"})
         dateinamen.append((uf.filename, rid))
-    background_tasks.add_task(verarbeite_upload, zid, dateinamen, z["projekt_id"])
+    verarbeite_upload(zid, dateinamen, z["projekt_id"])
     return RedirectResponse(f"/zahllauf/{zid}", status_code=303)
 
 

@@ -54,7 +54,12 @@ def test_kompletter_durchlauf(monkeypatch):
                     auth=AUTH, follow_redirects=False)
     assert r.status_code in (302, 303)
 
-    rechnungen = db.list_rechnungen(zid)
+    import time
+    for _ in range(50):
+        rechnungen = db.list_rechnungen(zid)
+        if rechnungen and rechnungen[0]["status"] != "in_verarbeitung":
+            break
+        time.sleep(0.1)
     assert len(rechnungen) == 1
     rec = rechnungen[0]
     assert rec["rechnungsnummer"] == "R-1001"
