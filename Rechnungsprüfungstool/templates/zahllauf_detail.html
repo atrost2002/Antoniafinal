@@ -44,7 +44,7 @@
   <tr><th>Datei</th><th>Rechnungsnr.</th><th>Leistungsdatum/-zeitraum</th><th>Gesamtbetrag</th>
       <th>Insolvenzford.</th><th>zahlbar</th><th>Ampel</th><th>Status</th><th></th></tr>
   {% for r in rechnungen %}
-  <tr>
+  <tr{% if r.ampel == "rot" %} class="zeile-rot"{% endif %}>
     <td>{{ r.dateiname }} (S. {{ r.seitenanzahl or "?" }})</td>
     <td>{{ r.rechnungsnummer or "–" }}</td>
     <td>{{ r.leistungsdatum_text or "–" }}</td>

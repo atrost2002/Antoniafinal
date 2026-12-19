@@ -13,11 +13,14 @@
 </div>
 
 {% for r in rechnungen %}
-<div class="datei-karte">
+<div class="datei-karte {% if r.ampel == 'rot' and r.status != 'in_verarbeitung' %}karte-rot{% endif %}">
   <p><strong>{{ r.dateiname }}</strong> (Seiten: {{ r.seitenanzahl or "?" }})
     {% if r.status == "in_verarbeitung" %}<span class="ampel ampel-in_verarbeitung">in Verarbeitung</span>
     {% else %}<span class="ampel ampel-{{ r.ampel }}">{{ r.ampel }}</span>{% endif %}
     <span class="badge">{{ r.status }}</span>
+    {% if r.ampel == 'rot' and r.status != 'in_verarbeitung' %}
+    <span class="pruef-pflicht">manuelle Prüfung + Bestätigung erforderlich</span>
+    {% endif %}
   </p>
   <p>Rechnungsnr.: {{ r.rechnungsnummer or "–" }} · Leistungsdatum/-zeitraum: {{ r.leistungsdatum_text or "–" }}
      · Betrag: {{ "%.2f"|format(r.gesamtbetrag or 0) }} €
