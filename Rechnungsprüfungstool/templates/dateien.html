@@ -5,6 +5,14 @@
 <p><a href="/zahllauf/{{ zahllauf.id }}">← Zurück zur Übersicht / Review</a> · Projekt: {{ projekt.name }}
    {% if in_arbeit %}· <em>Seite lädt alle 5 s neu, bis die KI fertig ist…</em>{% endif %}</p>
 
+<div class="fortschritt">
+  <strong>{{ fortschritt.freigegeben }} von {{ fortschritt.gesamt }} Belegen freigegeben</strong>
+  <div class="balken"><div class="balken-füllung" style="width: {{ (100 * fortschritt.freigegeben / fortschritt.gesamt) if fortschritt.gesamt else 0 }}%"></div></div>
+  <span class="meta">Gesamt: {{ "%.2f"|format(fortschritt.summe_gesamt) }} € ·
+    freigegeben: {{ "%.2f"|format(fortschritt.summe_freigegeben) }} € ·
+    nicht freigegeben: {{ "%.2f"|format(fortschritt.summe_nicht_freigegeben) }} €</span>
+</div>
+
 <div class="filter-leiste">
   <span>Filter:</span>
   <a class="filter {% if ampel == 'alle' %}aktiv{% endif %}" href="/zahllauf/{{ zahllauf.id }}/dateien">alle ({{ counts.alle }})</a>
@@ -56,6 +64,11 @@
       <form method="post" action="/rechnung/{{ r.id }}/freigeben" style="display:inline">
         <button class="btn btn-ok" type="submit">Freigeben</button>
       </form>
+      {% if r.betrag_insolvenzforderung and r.betrag_insolvenzforderung > 0 and r.gesamtbetrag and r.betrag_insolvenzforderung < r.gesamtbetrag %}
+      <form method="post" action="/rechnung/{{ r.id }}/abzugrenzen" style="display:inline">
+        <button class="btn btn-abgrenzung" type="submit">Abzugrenzen (Vorschlag: {{ "%.2f"|format(r.betrag_insolvenzforderung) }} €)</button>
+      </form>
+      {% endif %}
       <form method="post" action="/rechnung/{{ r.id }}/nicht_freigeben" style="display:inline">
         <button class="btn btn-no" type="submit">Nicht freigeben</button>
       </form>

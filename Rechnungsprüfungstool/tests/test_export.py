@@ -74,3 +74,11 @@ def test_abzugrenzen_blatt(tmp_path):
     warum = r1[ABGRENZEN_SPALTEN.index("Warum Insolvenzforderung")]
     assert "8 von 31" in warum and "2026-10-09" in warum
     assert any(str(row[0]) == "Summe" for row in alle)
+
+
+def test_vierter_reiter_nur_wenn_abzugrenzen_vorliegt(tmp_path):
+    # nur eine grün freigegebene Rechnung ohne Abgrenzung -> 3 Blätter
+    nur_gruen = [dict(RECHNUNGEN[1])]
+    out = str(tmp_path / "e3.xlsx")
+    export_zahllauf_xlsx(nur_gruen, PROJEKT, ZAHLLAUF, out)
+    assert load_workbook(out).sheetnames == ["Übersicht", "Freigegeben", "Nicht freigegeben"]

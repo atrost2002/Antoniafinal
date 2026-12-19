@@ -161,7 +161,7 @@ def zahllauf_detail(request: Request, zid: int, auth=Depends(check_auth)):
     return templates.TemplateResponse(request, "zahllauf_detail.html", {
         "request": request, "projekt": projekt, "zahllauf": z,
         "rechnungen": rechnungen, "uebersicht": uebersicht, "summen": summen,
-        "ungeprueft": ungeprueft})
+        "ungeprueft": ungeprueft, "fortschritt": fortschritt(rechnungen)})
 
 
 def _verarbeite_eine_datei(zid, projekt, dateiname, rid):
@@ -251,7 +251,8 @@ def dateien(request: Request, zid: int, ampel: str = "alle", rid: int | None = N
     return templates.TemplateResponse(request, "dateien.html", {
         "request": request, "projekt": projekt, "zahllauf": z,
         "rechnungen": gefiltert, "ampel": ampel, "counts": counts,
-        "selected": selected, "in_arbeit": in_arbeit})
+        "selected": selected, "in_arbeit": in_arbeit,
+        "fortschritt": fortschritt(rechnungen)})
 
 
 @app.get("/rechnung/{rid}/datei")
@@ -281,6 +282,23 @@ def nicht_freigeben(rid: int, auth=Depends(check_auth)):
     if r.get("ampel") != "rot":
         felder["ampel"] = "rot"  # nicht freigegeben = Insolvenzforderung (ggf. mit Abgrenzungsvorschlag)
     db.update_review(rid, "nicht_freigegeben", felder=felder or None)
+    return RedirectResponse(f"/zahllauf/{r['zahllauf_id']}/dateien", status_code=303)
+
+
+@app.post("/rechnung/{rid}/abzugrenzen")
+def abzugrenzen(rid: int, betrag_insolvenzforderung: str = Form(""),
+                 betrag_zahhlbar: str = Form(""), auth=Depends(check_auth)):
+    """Abgrenzung (Vorschlag) speichern - Beträge opcional manuell geändert."""
+    r = db.get_rechnung(rid)
+    felder = {}
+    for key, val in (("betrag_insolvenzforderung", betrag_insolvenzforderung),
+                     ("betrag_zahhlbar", betrag_zahhlbar)):
+        if val:
+            try:
+                felder[key] = round(float(val.replace(",", ".")), 2)
+            except ValueError:
+                pass
+    db.update_review(rid, "abzugrenzen", korrektur=felder or None, felder=felder or None)
     return RedirectResponse(f"/zahllauf/{r['zahllauf_id']}/dateien", status_code=303)
 
 
@@ -319,6 +337,18 @@ def review(rid: int, status: str = Form(...),
 
 
 UNGEPRUEFTE_STATUS = ("offen", "in_verarbeitung", "manuelle_pruefung")
+
+
+def fortschritt(rechnungen):
+    """x von y freigegeben + Beträge."""
+    gesamt = len(rechnungen)
+    frei = [r for r in rechnungen if r.get("status") == "freigegeben"]
+    return {
+        "gesamt": gesamt, "freigegeben": len(frei),
+        "summe_gesamt": round(sum(r.get("gesamtbetrag") or 0 for r in rechnungen), 2),
+        "summe_freigegeben": round(sum(r.get("gesamtbetrag") or 0 for r in frei), 2),
+        "summe_nicht_freigegeben": round(sum(r.get("gesamtbetrag") or 0 for r in rechnungen if r.get("status") != "freigegeben"), 2),
+    }
 
 
 @app.get("/zahllauf/{zid}/export.xlsx")

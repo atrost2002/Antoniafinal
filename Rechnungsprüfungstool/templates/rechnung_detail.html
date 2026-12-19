@@ -26,4 +26,14 @@
      zahlbar: {{ "%.2f"|format(r.betrag_zahhlbar or 0) }} €</p>
   <button type="submit">Speichern</button>
 </form>
+
+{% if r.betrag_insolvenzforderung and r.gesamtbetrag and r.betrag_insolvenzforderung < r.gesamtbetrag %}
+<h2>Abgrenzung (Vorschlag anpassbar)</h2>
+<form method="post" action="/rechnung/{{ r.id }}/abzugrenzen" class="form-karte">
+  <p class="meta">Vorschlag der KI: {{ r.leistungstage_vor_stichtag }} von {{ r.leistungstage_gesamt }} Tagen vor Stichtag.</p>
+  <label>Betrag Insolvenzforderung (€) <input name="betrag_insolvenzforderung" value="{{ "%.2f"|format(r.betrag_insolvenzforderung) }}"></label>
+  <label>Betrag zahlbar (€) <input name="betrag_zahhlbar" value="{{ "%.2f"|format(r.betrag_zahhlbar) }}"></label>
+  <button class="btn btn-abgrenzung" type="submit">Abzugrenzen speichern</button>
+</form>
+{% endif %}
 {% endblock %}

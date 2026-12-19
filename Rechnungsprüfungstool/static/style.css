@@ -50,6 +50,10 @@ button { padding: 8px 16px; background: #1f2937; color: #fff; border: 0; border-
 .ampel-kopf-in_verarbeitung { background: #e5e7eb; }
 .pdf-details iframe { border: 1px solid #ddd; border-radius: 6px; margin-top: 8px; }
 .pdf-details summary { cursor: pointer; font-weight: 600; }
+.btn-abgrenzung { background: #9c6500; }
+.fortschritt { background: #fff; border: 1px solid #ddd; border-radius: 8px; padding: 12px 16px; margin: 12px 0; }
+.balken { background: #e5e7eb; border-radius: 8px; height: 12px; margin: 8px 0; overflow: hidden; }
+.balken-füllung { background: #006100; height: 100%; border-radius: 8px; transition: width .3s; }
 .btn-export { display: inline-block; background: #006100; color: #fff; padding: 10px 20px; border-radius: 6px; text-decoration: none; font-weight: 700; font-size: 15px; box-shadow: 0 2px 4px rgba(0,97,0,.3); }
 .btn-export:hover { background: #004d00; }
 .export-hinweis { color: #9c6500; font-size: 13px; background: #ffeb9c; padding: 6px 10px; border-radius: 5px; }

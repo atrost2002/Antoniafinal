@@ -103,6 +103,15 @@ def test_kompletter_durchlauf(monkeypatch):
     assert db.get_rechnung(rid)["status"] == "nicht_freigegeben"
     assert db.get_rechnung(rid)["rechnungsnummer"] == "R-1001-korr"
 
+    # Abzugrenzen mit manuellem Vorschlag
+    r = client.post(f"/rechnung/{rid}/abzugrenzen",
+                    data={"betrag_insolvenzforderung": "700.00", "betrag_zahhlbar": "2400.00"},
+                    auth=AUTH, follow_redirects=False)
+    assert r.status_code in (302, 303)
+    rr = db.get_rechnung(rid)
+    assert rr["status"] == "abzugrenzen"
+    assert rr["betrag_insolvenzforderung"] == 700.0
+
     # Export nach kompletter Prüfung freigegeben
     r = client.get(f"/zahllauf/{zid}/export.xlsx", auth=AUTH)
     assert r.status_code == 200

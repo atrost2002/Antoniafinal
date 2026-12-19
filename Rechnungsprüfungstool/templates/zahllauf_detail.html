@@ -7,6 +7,13 @@
 
 <h2>Übersicht</h2>
 {% if summen.in_verarbeitung.anzahl > 0 %}<p class="meta"><em>Seite lädt alle 5 s neu, bis die KI fertig ist…</em></p>{% endif %}
+<div class="fortschritt">
+  <strong>{{ fortschritt.freigegeben }} von {{ fortschritt.gesamt }} Belegen freigegeben</strong>
+  <div class="balken"><div class="balken-füllung" style="width: {{ (100 * fortschritt.freigegeben / fortschritt.gesamt) if fortschritt.gesamt else 0 }}%"></div></div>
+  <span class="meta">Gesamt: {{ "%.2f"|format(fortschritt.summe_gesamt) }} € ·
+    freigegeben: {{ "%.2f"|format(fortschritt.summe_freigegeben) }} € ·
+    nicht freigegeben: {{ "%.2f"|format(fortschritt.summe_nicht_freigegeben) }} €</span>
+</div>
 <table>
   <tr><th> Ampel </th><th>Anzahl</th><th>Summe gesamt</th><th>davon Insolvenzforderung</th></tr>
   {% for farbe in ["rot", "gelb", "gruen", "in_verarbeitung"] %}
