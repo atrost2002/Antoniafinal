@@ -323,3 +323,20 @@ def test_zeitraum_auf_seite1_plus_positionen_später_positionsgenau():
     assert erg["betrag_insolvenzforderung"] == 500.0   # 03.10. vor Stichtag
     assert erg["betrag_zahhlbar"] == 300.0             # 30.10. ab Stichtag
     assert erg["ampel"] == "rot"
+
+
+def test_mehrere_positionen_einzeln_kandidaten_bleiben_aussen():
+    import app as appmod
+    projekt = {"datum_antragsstellung": "2026-10-09", "datum_eroeffnung": None}
+    # mehrere Positionen mit Datum+Betrag; Kandidaten (ohne Betrag) duerfen start/ende nicht auf 03.10.-30.10. aufblasen
+    f = {"leistungsdatum_text": None, "gesamtbetrag": 1000.0,
+         "leistungspositionen": [
+             {"datum": "2026-10-03", "betrag": 500.0, "text": "A"},
+             {"datum": "2026-10-30", "betrag": 300.0, "text": "B"},
+         ],
+         "leistungsdaten_kandidaten": ["03.10.2026 (Lieferschein)", "30.10.2026 (Lieferschein)"],
+         "anmerkung": ""}
+    erg = appmod.pruefe_rechnung(projekt, f)
+    assert erg["betrag_insolvenzforderung"] == 500.0
+    assert erg["betrag_zahhlbar"] == 500.0   # 300 (30.10.) + 200 Rest zahlbar — Rest NICHT pro-rata ueber 03.10.-30.10.
+    assert erg["ampel"] == "rot"

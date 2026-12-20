@@ -73,6 +73,10 @@ def pruefe_rechnung(projekt, f):
     if leis:
         start = min(x[0] for x in leis)
         ende = max(x[1] for x in leis)
+    # Positionen vorab parsen: Haben Positionen ein eigenes Datum, werden sie EINZELN
+    # abgegrenzt — Kandidaten duerfen dann start/ende NICHT mehr auf min/max aufblasen.
+    positionen = pruefung.parse_positionen(f.get("leistungspositionen"))
+    pos_mit_datum = [p for p in positionen if p.get("start") or p.get("datum")]
     # ALLE gefundenen Datumsangaben auswerten: aus Kandidaten-Liste UND aus
     # Anmerkung/Widerspruch (Folgeseiten, Lieferscheine, Stempel) — kontextbewusst,
     # Bestelldaten ohne Lieferbezug zaehlen nicht. min/max ueber alle.
@@ -108,7 +112,7 @@ def pruefe_rechnung(projekt, f):
                              ("entspricht", "gleich", "gilt als", "ist das leistungsdatum"))
     if rd and not rechn_als_leistung:
         kandidaten = [k for k in kandidaten if not (k[0] == rd and k[1] == rd)]
-    if kandidaten:
+    if kandidaten and not pos_mit_datum:
         k_start = min(k[0] for k in kandidaten)
         k_ende = max(k[1] for k in kandidaten)
         start = min(start or k_start, k_start)
@@ -123,7 +127,6 @@ def pruefe_rechnung(projekt, f):
         pruefung.parse_betrag(f.get("mwst")))
     betrag = betrag or 0.0
     # Positionen mit Datum+Betrag -> positionsgenaue Abgrenzung (nicht pro-rata!)
-    positionen = pruefung.parse_positionen(f.get("leistungspositionen"))
     ist_gutschrift = 1 if str(f.get("dokument_typ") or "").lower() == "gutschrift" else 0
     if positionen:
         ab = pruefung.abgrenzung_positionen(positionen, betrag, st, start, ende)
