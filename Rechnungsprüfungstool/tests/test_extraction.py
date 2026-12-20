@@ -78,3 +78,40 @@ def test_extract_kaputtes_json_faellt_auf_unsicher(tmp_path):
     assert len(erg) == 1
     assert erg[0]["unsicher"] is True
     assert "manuelle" in erg[0]["anmerkung"].lower()
+
+
+def test_anhang_mit_positionen_wird_zur_rechnung_gezoegen(tmp_path):
+    import pymupdf
+    from extraction import extract_file
+    p = tmp_path / "d.pdf"
+    doc = pymupdf.open(); doc.new_page(); doc.new_page(); doc.save(str(p)); doc.close()
+
+    def fake_vision(prompt, images):
+        # Seite 1: Rechnung "Oktober 2026"; Seite 2: fälschlich "neue Rechnung", aber
+        # nur Anhang mit Positionen (03.10. 500 €, 30.10. 300 €)
+        return [
+            {"seite": 1, "neue_rechnung_beginnt": True, "rechnungsnummer": "R-1",
+             "rechnungsdatum": "2026-10-05", "leistungsdatum_text": "Oktober 2026",
+             "leistungs_start": "2026-10-01", "leistungs_ende": "2026-10-31",
+             "gesamtbetrag": 800.0, "nettobetrag": None, "mwst": None,
+             "leistungspositionen": [], "leistungsdaten_kandidaten": [],
+             "dokument_typ": "rechnung", "unsicher": False, "anmerkung": ""},
+            {"seite": 2, "neue_rechnung_beginnt": True, "rechnungsnummer": None,
+             "gesamtbetrag": None, "leistungspositionen": [
+                 {"datum": "2026-10-03", "betrag": 500.0, "text": "Leistung A"},
+                 {"datum": "2026-10-30", "betrag": 300.0, "text": "Leistung B"}],
+             "leistungsdaten_kandidaten": ["03.10.2026 (Anhang)"],
+             "unsicher": False, "anmerkung": "Anhang"},
+        ]
+
+    erg = extract_file(str(p), vision_fn=fake_vision)
+    assert len(erg) == 1, f"Anhang muss zur Rechnung gezogen werden, got {len(erg)} Gruppen"
+    pos = erg[0]["leistungspositionen"]
+    assert len(pos) == 2 and pos[0]["betrag"] == 500.0
+
+    # kompletter Pfad: positionsgenau statt Zeitraum-pro-rata
+    import app as appmod
+    projekt = {"datum_antragsstellung": "2026-10-09", "datum_eroeffnung": None}
+    erg2 = appmod.pruefe_rechnung(projekt, erg[0])
+    assert erg2["betrag_insolvenzforderung"] == 500.0, erg2
+    assert erg2["betrag_zahhlbar"] == 300.0, erg2

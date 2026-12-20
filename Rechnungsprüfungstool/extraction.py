@@ -210,6 +210,29 @@ def extract_file(path, vision_fn=None, client=None):
         if daten.get("anmerkung"):
             akt["anmerkung"].append(daten["anmerkung"])
 
+    # Anhang-Gruppen (als "neue Rechnung" markiert, aber OHNE eigene Rechnungsnummer
+    # und OHNE Gesamtbetrag) logisch zur vorherigen Rechnung ziehen — sonst gehen
+    # deren Leistungspositionen verloren und es wuerde nur ueber den Zeitraum gerechnet.
+    gemerged = []
+    for g in gruppen:
+        if (gemerged and not g["felder"].get("rechnungsnummer")
+                and g["felder"].get("gesamtbetrag") is None
+                and (g["felder"].get("leistungspositionen") or g["felder"].get("leistungsdaten_kandidaten"))):
+            prev = gemerged[-1]
+            prev["seiten_ende"] = g["seiten_ende"]
+            prev["felder"].setdefault("leistungspositionen", [])
+            prev["felder"]["leistungspositionen"].extend(g["felder"].get("leistungspositionen") or [])
+            if g["felder"].get("leistungsdaten_kandidaten"):
+                prev["felder"].setdefault("leistungsdaten_kandidaten", [])
+                prev["felder"]["leistungsdaten_kandidaten"].extend(g["felder"]["leistungsdaten_kandidaten"])
+            if g["widerspruch"]:
+                prev["widerspruch"] = g["widerspruch"]
+                prev["unsicher"] = True
+            prev["anmerkung"].extend(g["anmerkung"])
+        else:
+            gemerged.append(g)
+    gruppen = gemerged
+
     ergebnis = []
     for g in gruppen:
         f = g["felder"]
