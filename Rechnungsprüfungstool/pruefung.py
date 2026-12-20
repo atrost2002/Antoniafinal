@@ -410,8 +410,8 @@ def anmerkung(farbe, hinweis, stichtag_, start=None, ende=None, ab=None):
     """Kurze, regelbasierte Anmerkung (max. ~2 Sätze)."""
     h = (hinweis or "").strip()
     if farbe == "rot":
-        if ab and ab.get("n_pre"):
-            if ab.get("positionen"):
+        if ab and (ab.get("n_pre") or ab.get("rest_tage_pre")):
+            if ab.get("positionen") and ab.get("n_gesamt"):
                 basis = (f"{ab['n_pre']} von {ab['n_gesamt']} Positionen vor Stichtag {de_date(stichtag_)} "
                          f"-> {de_eur(ab['betrag_insolvenzforderung'])} Insolvenzforderung, "
                          f"{de_eur(ab['betrag_zahhlbar'])} zahlbar (positionsgenau)")
@@ -419,7 +419,10 @@ def anmerkung(farbe, hinweis, stichtag_, start=None, ende=None, ab=None):
                     basis += (f"; Restbetrag pro-rata ueber {ab['rest_tage_pre']}/{ab['rest_tage_gesamt']} Tage "
                               f"des Zeitraums {de_date(start)} bis {de_date(ende)}")
             else:
-                basis = (f"Leistungszeitraum {de_date(start)} bis {de_date(ende)}: {ab['n_pre']} von {ab['n_gesamt']} Tagen "
+                # Rest/Gesamtbetrag ueber Zeitraum: tageweise
+                tg_pre = ab.get("rest_tage_pre") or ab.get("n_pre")
+                tg_ges = ab.get("rest_tage_gesamt") or ab.get("n_gesamt")
+                basis = (f"Leistungszeitraum {de_date(start)} bis {de_date(ende)}: {tg_pre} von {tg_ges} Tagen "
                          f"vor Stichtag {de_date(stichtag_)} -> {de_eur(ab['betrag_insolvenzforderung'])} "
                          f"Insolvenzforderung, {de_eur(ab['betrag_zahhlbar'])} zahlbar")
         else:

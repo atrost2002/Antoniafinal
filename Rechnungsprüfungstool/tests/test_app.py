@@ -400,3 +400,16 @@ def test_entladung_nach_stichtag_ganze_rechnung_zahlbar():
     assert erg["leistungs_start"] == "2026-10-20", erg
     assert erg["ampel"] == "gruen" and erg["betrag_insolvenzforderung"] in (0.0, None)
     assert erg["betrag_zahhlbar"] == 1225.70
+
+
+def test_anmerkung_zeigt_tage_nicht_0_0():
+    import app as appmod
+    projekt = {"datum_antragsstellung": "2026-10-09", "datum_eroeffnung": None}
+    # Testrechnung_10-Szenario: Zeitraum 20.09.-15.11., Positionen ohne Datum
+    f = {"leistungsdatum_text": "20.09.2026 - 15.11.2026", "gesamtbetrag": 11900.0,
+         "leistungspositionen": [{"betrag": 8500.0, "text": "Montage"}, {"betrag": 1500.0, "text": "Material"}],
+         "rechnungsdatum": "2026-11-16", "anmerkung": ""}
+    erg = appmod.pruefe_rechnung(projekt, f)
+    assert erg["leistungstage_gesamt"] == 57 and erg["leistungstage_vor_stichtag"] == 19, erg
+    assert "19 von 57" in erg["ki_anmerkung"], erg["ki_anmerkung"]
+    assert "0 von 0" not in erg["ki_anmerkung"]
