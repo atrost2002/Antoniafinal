@@ -195,7 +195,9 @@ def abgrenzung_positionen(positionen, gesamtbetrag, stichtag_, start=None, ende=
             zahl += b  # ab Stichtag oder ohne Datum -> zahlbar
     rest = round((gesamtbetrag or 0.0) - pos_sum, 2)
     n_gesamt = len(positionen)
-    if rest > 0.005 and start and ende:
+    # Pro-rata auf Tage NUR bei echtem Zeitraum (start != ende: von-bis, Monat, Jahr).
+    # Bei nur expliziten Einzeldaten (start == ende) wird NICHT auf Tage runtergerechnet.
+    if rest > 0.005 and start and ende and start != ende:
         ab = abgrenzung(rest, start, ende, stichtag_)
         ins += ab["betrag_insolvenzforderung"]
         zahl += ab["betrag_zahhlbar"]

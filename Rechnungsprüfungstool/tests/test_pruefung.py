@@ -186,3 +186,19 @@ def test_abgrenzung_positionen_genau():
     # 100 vor Stichtag + Rest 3000 pro-rata: 3000*8/31 = 774.19 + 100 = 874.19
     assert ab2["betrag_insolvenzforderung"] == round(100 + 3000 * 8 / 31, 2) == 874.19
     assert ab2["betrag_zahhlbar"] == round(3100.0 - ab2["betrag_insolvenzforderung"], 2)
+
+
+def test_nur_einzeldaten_keine_tageaufteilung():
+    from pruefung import parse_positionen, abgrenzung_positionen
+    pos = parse_positionen([
+        {"datum": "2026-10-03", "betrag": 500.0, "text": "A"},
+        {"datum": "2026-10-30", "betrag": 300.0, "text": "B"},
+    ])
+    # nur Einzeldaten (start == ende == 03.10.): Rest 200 NICHT pro-rata, sondern zahlbar
+    ab = abgrenzung_positionen(pos, 1000.0, _date(2026, 10, 9), _date(2026, 10, 3), _date(2026, 10, 3))
+    assert ab["betrag_insolvenzforderung"] == 500.0
+    assert ab["betrag_zahhlbar"] == 500.0  # 300 (30.10.) + 200 Rest, kein Runterbrechen
+    # echter Zeitraum (Oktober): Rest 200 pro-rata 8/31 vor Stichtag
+    ab2 = abgrenzung_positionen(pos, 1000.0, _date(2026, 10, 9), _date(2026, 10, 1), _date(2026, 10, 31))
+    assert ab2["betrag_insolvenzforderung"] == round(500 + 200 * 8 / 31, 2)
+    assert ab2["betrag_zahhlbar"] == round(1000.0 - ab2["betrag_insolvenzforderung"], 2)
