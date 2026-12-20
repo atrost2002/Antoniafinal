@@ -73,7 +73,9 @@
       <tr><th>Rechnungsnummer</th><td>{{ r.rechnungsnummer or "–" }}</td></tr>
       <tr><th>Rechnungsdatum</th><td>{{ r.rechnungsdatum or "–" }}</td></tr>
       <tr><th>Leistungsdatum/-zeitraum</th><td>{{ r.leistungsdatum_text or "–" }} ({{ r.leistungs_start or "?" }} bis {{ r.leistungs_ende or "?" }})</td></tr>
-      <tr><th>Gesamtbetrag</th><td>{{ "%.2f"|format(r.gesamtbetrag or 0) }} €</td></tr>
+      <tr><th>Gesamtbetrag (brutto)</th><td>{{ "%.2f"|format(r.gesamtbetrag or 0) }} €</td></tr>
+      <tr><th>Nettobetrag</th><td>{{ "%.2f"|format(r.netto_eff or 0) }} €</td></tr>
+      <tr><th>MwSt</th><td>{{ "%.2f"|format(r.mwst or 0) }} €</td></tr>
       <tr><th>davon Insolvenzforderung</th><td>{{ "%.2f"|format(r.betrag_insolvenzforderung or 0) }} € ({{ r.leistungstage_vor_stichtag or 0 }}/{{ r.leistungstage_gesamt or 0 }} Tage vor Stichtag)</td></tr>
       <tr><th>zahlbar</th><td>{{ "%.2f"|format(r.betrag_zahhlbar or 0) }} €</td></tr>
       <tr><th>Anmerkung</th><td>{{ r.ki_anmerkung or "–" }}</td></tr>

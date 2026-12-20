@@ -74,7 +74,11 @@ def pruefe_rechnung(projekt, f):
         ende = max(ende or k_ende, k_ende)
     # Unsicher nur wenn gar kein Leistungsdatum gefunden; Widerspruch landet in der Anmerkung.
     unsicher = start is None or ende is None
-    betrag = f.get("gesamtbetrag") or 0.0
+    betrag, netto, mwst = pruefung.betraege_plausibel(
+        pruefung.parse_betrag(f.get("gesamtbetrag")),
+        pruefung.parse_betrag(f.get("nettobetrag")),
+        pruefung.parse_betrag(f.get("mwst")))
+    betrag = betrag or 0.0
     if start and ende:
         ab = pruefung.abgrenzung(betrag, start, ende, st)
     else:
@@ -104,8 +108,8 @@ def pruefe_rechnung(projekt, f):
         "leistungstage_gesamt": ab["n_gesamt"],
         "leistungstage_vor_stichtag": ab["n_pre"],
         "gesamtbetrag": betrag,
-        "nettobetrag": f.get("nettobetrag"),
-        "mwst": f.get("mwst"),
+        "nettobetrag": netto,
+        "mwst": mwst,
         "betrag_insolvenzforderung": ab["betrag_insolvenzforderung"],
         "betrag_zahhlbar": ab["betrag_zahhlbar"],
         "ampel": farbe,
@@ -214,6 +218,8 @@ def zahllauf_detail(request: Request, zid: int, auth=Depends(check_auth)):
     z = db.get_zahllauf(zid)
     projekt = db.get_projekt(z["projekt_id"])
     rechnungen = db.list_rechnungen(zid)
+    for r in rechnungen:
+        r["netto_eff"] = pruefung.netto_eff(r)
     uebersicht = {"rot": [], "gelb": [], "gruen": [], "in_verarbeitung": []}
     for r in rechnungen:
         key = r.get("ampel") or ("in_verarbeitung" if r.get("status") == "in_verarbeitung" else "gelb")
@@ -222,9 +228,12 @@ def zahllauf_detail(request: Request, zid: int, auth=Depends(check_auth)):
     def _sum(liste, attr):
         return round(sum((r.get(attr) or 0) for r in liste), 2)
 
+    def _sum_netto(liste):
+        return round(sum(pruefung.netto_eff(r) for r in liste), 2)
+
     summen = {f: {"anzahl": len(l), "gesamt": _sum(l, "gesamtbetrag"),
                   "insolvenz": _sum(l, "betrag_insolvenzforderung"),
-                  "netto": _sum(l, "betrag_zahhlbar")}
+                  "netto": _sum_netto(l)}
               for f, l in uebersicht.items()}
     ungeprueft = sum(1 for r in rechnungen if r.get("status") in UNGEPRUEFTE_STATUS)
     return templates.TemplateResponse(request, "zahllauf_detail.html", {
@@ -326,6 +335,8 @@ def dateien(request: Request, zid: int, ampel: str = "alle", rid: int | None = N
         gefiltert = rechnungen
         ampel = "alle"
     selected = db.get_rechnung(rid) if rid else (gefiltert[0] if gefiltert else None)
+    if selected is not None:
+        selected["netto_eff"] = pruefung.netto_eff(selected)
     in_arbeit = counts.get("in_verarbeitung", 0) > 0
     return templates.TemplateResponse(request, "dateien.html", {
         "request": request, "projekt": projekt, "zahllauf": z,
@@ -446,10 +457,9 @@ def abzugrenzen(rid: int, betrag_insolvenzforderung: str = Form(""),
     for key, val in (("betrag_insolvenzforderung", betrag_insolvenzforderung),
                      ("betrag_zahhlbar", betrag_zahhlbar)):
         if val:
-            try:
-                felder[key] = round(float(val.replace(",", ".")), 2)
-            except ValueError:
-                pass
+            parsed = pruefung.parse_betrag(val)
+            if parsed is not None:
+                felder[key] = parsed
     db.update_review(rid, "abzugrenzen", korrektur=felder or None, felder=felder or None)
     return RedirectResponse(f"/zahllauf/{r['zahllauf_id']}/dateien", status_code=303)
 
@@ -465,6 +475,7 @@ def rechnung_detail(request: Request, rid: int, auth=Depends(check_auth)):
 def review(rid: int, status: str = Form(...),
            rechnungsnummer: str = Form(""), rechnungsdatum: str = Form(""),
            leistungsdatum_text: str = Form(""), gesamtbetrag: str = Form(""),
+           nettobetrag: str = Form(""), mwst: str = Form(""),
            ampel: str = Form(""), ki_anmerkung: str = Form(""),
            auth=Depends(check_auth)):
     r = db.get_rechnung(rid)
@@ -475,11 +486,19 @@ def review(rid: int, status: str = Form(...),
         felder["rechnungsdatum"] = rechnungsdatum
     if leistungsdatum_text:
         felder["leistungsdatum_text"] = leistungsdatum_text
+    g = pruefung.parse_betrag(gesamtbetrag) if gesamtbetrag else None
+    n = pruefung.parse_betrag(nettobetrag) if nettobetrag else None
+    m = pruefung.parse_betrag(mwst) if mwst else None
+    g, n, m = pruefung.betraege_plausibel(
+        g if g is not None else r.get("gesamtbetrag"),
+        n if n is not None else r.get("nettobetrag"),
+        m if m is not None else r.get("mwst"))
     if gesamtbetrag:
-        try:
-            felder["gesamtbetrag"] = float(gesamtbetrag.replace(",", "."))
-        except ValueError:
-            pass
+        felder["gesamtbetrag"] = g
+    if nettobetrag:
+        felder["nettobetrag"] = n
+    if mwst:
+        felder["mwst"] = m
     if ampel:
         felder["ampel"] = ampel
     if ki_anmerkung:
@@ -493,11 +512,7 @@ UNGEPRUEFTE_STATUS = ("offen", "in_verarbeitung", "manuelle_pruefung")
 
 def _netto_eff(r):
     """Netto pro Rechnung: Nettobetrag, sonst Brutto minus MwSt, sonst Brutto."""
-    if r.get("nettobetrag") is not None:
-        return r["nettobetrag"]
-    if r.get("mwst") is not None and r.get("gesamtbetrag") is not None:
-        return round(r["gesamtbetrag"] - r["mwst"], 2)
-    return r.get("gesamtbetrag") or 0
+    return pruefung.netto_eff(r)
 
 
 def _zahllauf_summen(recs):

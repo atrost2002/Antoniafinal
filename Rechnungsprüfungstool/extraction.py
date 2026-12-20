@@ -43,9 +43,11 @@ Gib NUR ein JSON-Array zurueck, ein Objekt pro Seite, in Seitenreihenfolge:
     "leistungsdatum_text": "Originaltext z.B. 'Oktober 2026'" oder null,
     "leistungs_start": "JJJJ-MM-TT" oder null,
     "leistungs_ende": "JJJJ-MM-TT" oder null,
-    "gesamtbetrag": Zahl oder null,
-    "nettobetrag": Zahl oder null,
-    "mwst": Zahl oder null,
+    "gesamtbetrag": Brutto-Rechnungsendbetrag INKL. MwSt (Feld 'Gesamtbetrag'/'Rechnungsbetrag'/'Brutto'/'zu zahlen') als reine Zahl, Dezimalpunkt (z. B. 1234.56),
+    "nettobetrag": Nettobetrag EXKL. MwSt (Feld 'Nettobetrag'/'Zwischensumme'/'Warenwert'/'Summe netto') als reine Zahl (z. B. 1037.87),
+    "mwst": ausgewiesene Umsatzsteuer/MwSt als reine Zahl (z. B. 196.69). Es gilt IMMER: nettobetrag + mwst = gesamtbetrag.
+    WICHTIG BETRAege: Lies NUR Beträge aus dem Summen-/Totalbereich der Rechnung. NIE Rechnungsnummern, Kundennummern, Postleitzahlen, Telefonnummern, Faxnummern, Jahreszahlen, Datumsangaben oder Seitenzahlen als Betrag verwenden. Wenn nettobetrag oder mwst nicht ausgewiesen sind: null. Wenn du dir bei einem Betrag nicht sicher bist: null (nie raten).
+    Zahlenformat: reine Zahl mit Punkt als Dezimaltrennzeichen, KEINE Tausenderpunkte, KEIN Euro-Zeichen (z. B. 894.39, nicht '894,39 EUR').
     "abgegrenzter_betrag": Zahl oder null,
     "leistungsdaten_kandidaten": ["JJJJ-MM-TT (wo gefunden)", "..."],
     "widerspruch": "konkrete Beschreibung, wenn Anhang von der Rechnung abweicht" oder null,

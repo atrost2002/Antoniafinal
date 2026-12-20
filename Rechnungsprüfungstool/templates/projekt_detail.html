@@ -21,7 +21,7 @@
     <div class="zl-betraege">
       <p>{{ z.s.anzahl }} Rechnungen</p>
       <p>brutto: {{ "%.2f"|format(z.s.brutto) }} €</p>
-      <p>netto (zahlbar): {{ "%.2f"|format(z.s.netto) }} €</p>
+      <p>netto: {{ "%.2f"|format(z.s.netto) }} €</p>
       <p class="ampel-zeile">
         <span class="ampel ampel-rot">Insolvenzforderung (nicht freigegeben): brutto {{ "%.2f"|format(z.s.rot) }} € · netto {{ "%.2f"|format(z.s.rot_netto) }} €</span>
         <span class="ampel ampel-gelb">Prüffälle: brutto {{ "%.2f"|format(z.s.gelb) }} € · netto {{ "%.2f"|format(z.s.gelb_netto) }} €</span>

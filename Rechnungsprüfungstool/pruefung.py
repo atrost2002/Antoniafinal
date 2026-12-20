@@ -131,6 +131,80 @@ def ampel(start, ende, stichtag_, heute, unsicher=False):
     return "gruen"
 
 
+def parse_betrag(v):
+    """Robustes Parsen eines Betrags: Zahl oder deutscher/englischer String.
+
+    '1.234,56 €' -> 1234.56, '1,234.56' -> 1234.56, '894,39' -> 894.39,
+    '1234.56' -> 1234.56, '1.234' (3 Stellen nach Trenner, nur ein Trenner) -> 1234.0.
+    None/kaputt -> None.
+    """
+    if v is None or isinstance(v, bool):
+        return None
+    if isinstance(v, (int, float)):
+        return round(float(v), 2)
+    s = re.sub(r"[^0-9,.\-]", "", str(v))
+    if not s or s in ("-", ",", "."):
+        return None
+    last = max(s.rfind(","), s.rfind("."))
+    if last >= 0:
+        dec = s[last + 1:]
+        # genau ein Trennzeichen mit 3 Ziffern dahinter -> Tausender (z. B. '1.234')
+        if len(dec) == 3 and s.count(s[last]) == 1:
+            s = (s[:last] + s[last + 1:]).replace(",", "").replace(".", "")
+        elif "," in s and "." in s:
+            if s.rfind(",") > s.rfind("."):      # deutsch: 1.234,56
+                s = s.replace(".", "").replace(",", ".")
+            else:                                  # englisch: 1,234.56
+                s = s.replace(",", "")
+        elif "," in s:                             # nur Komma -> Dezimal
+            s = s.replace(".", "").replace(",", ".")
+    try:
+        return round(float(s), 2)
+    except ValueError:
+        return None
+
+
+def betraege_plausibel(gesamtbetrag, nettobetrag, mwst):
+    """Korrigiert offensichtliche KI-Lesefehler. Liefert (gesamtbetrag, nettobetrag, mwst).
+
+    Regeln: negativ -> None; netto > brutto -> netto verwerfen; mwst > brutto -> mwst
+    verwerfen; fehlendes netto aus brutto-mwst bzw. fehlende mwst aus brutto-netto
+    ergänzen; netto+mwst muss zu brutto passen.
+    """
+    g, n, m = gesamtbetrag, nettobetrag, mwst
+    if g is not None and g <= 0:
+        g = None
+    if n is not None and n <= 0:
+        n = None
+    if m is not None and m <= 0:
+        m = None
+    if g is not None:
+        if n is not None and n > g + 0.005:
+            n = None
+        if m is not None and m > g + 0.005:
+            m = None
+        if n is not None and m is not None and m > 0 and abs(n - g) < 0.005:
+            n = round(g - m, 2)  # netto==brutto trotz ausgewiesener MwSt
+        if n is None and m is not None and 0 <= m < g:
+            n = round(g - m, 2)
+        elif m is None and n is not None and 0 < n < g:
+            m = round(g - n, 2)
+        elif n is not None and m is not None and abs(g - (n + m)) > 0.02:
+            m = round(g - n, 2)
+    return g, n, m
+
+
+def netto_eff(r):
+    """Effektiver Nettobetrag einer Rechnung: Nettobetrag, sonst Brutto-MwSt, sonst Brutto."""
+    n = r.get("nettobetrag")
+    if n is not None:
+        return n
+    g, m = r.get("gesamtbetrag"), r.get("mwst")
+    if g is not None and m is not None:
+        return round(g - m, 2)
+    return g or 0
+
+
 def anmerkung(farbe, hinweis, stichtag_, start=None, ende=None, ab=None):
     """Kurze, regelbasierte Anmerkung (max. ~2 Sätze)."""
     h = (hinweis or "").strip()

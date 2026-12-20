@@ -51,7 +51,7 @@
 
 <h2>Rechnungen ({{ rechnungen|length }})</h2>
 <table>
-  <tr><th>Datei</th><th>Rechnungsnr.</th><th>Leistungsdatum/-zeitraum</th><th>Gesamtbetrag</th>
+  <tr><th>Datei</th><th>Rechnungsnr.</th><th>Leistungsdatum/-zeitraum</th><th>Brutto</th><th>Netto</th>
       <th>Insolvenzford.</th><th>zahlbar</th><th>Ampel</th><th>Status</th><th></th></tr>
   {% for r in rechnungen %}
   <tr{% if r.ampel == "rot" %} class="zeile-rot"{% endif %}>
@@ -59,6 +59,7 @@
     <td>{{ r.rechnungsnummer or "–" }}</td>
     <td>{{ r.leistungsdatum_text or "–" }}</td>
     <td>{{ "%.2f"|format(r.gesamtbetrag or 0) }} €</td>
+    <td>{{ "%.2f"|format(r.netto_eff or 0) }} €</td>
     <td>{{ "%.2f"|format(r.betrag_insolvenzforderung or 0) }} €</td>
     <td>{{ "%.2f"|format(r.betrag_zahhlbar or 0) }} €</td>
     <td>{% if r.status == "in_verarbeitung" %}<span class="ampel ampel-in_verarbeitung">in Verarbeitung</span>{% else %}<span class="ampel ampel-{{ r.ampel }}">{{ r.ampel }}</span>{% endif %}</td>

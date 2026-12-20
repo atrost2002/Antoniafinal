@@ -7,17 +7,20 @@ from openpyxl import Workbook
 from openpyxl.styles import Font, PatternFill
 from openpyxl.utils import get_column_letter
 
+from pruefung import netto_eff
+
 SPALTEN = [
     "Rechnungsnummer", "Rechnungsdatum", "Leistungsdatum (Originaltext)",
     "Leistungsstart", "Leistungsende", "Leistungstage gesamt", "Tage vor Stichtag",
-    "Gesamtbetrag", "Betrag Insolvenzforderung", "Betrag zahlbar",
+    "Gesamtbetrag (brutto)", "Nettobetrag", "MwSt",
+    "Betrag Insolvenzforderung", "Betrag zahlbar",
     "Ampel", "Anmerkung", "Begründung", "Review-Status", "Berater-Korrektur",
     "Dateiname", "Upload-Zeitpunkt",
 ]
 
 ABGRENZEN_SPALTEN = [
     "Rechnungsnummer", "Dateiname", "Leistungsdatum/-zeitraum", "Leistungsstart", "Leistungsende",
-    "Leistungstage gesamt", "Tage vor Stichtag", "Gesamtbetrag",
+    "Leistungstage gesamt", "Tage vor Stichtag", "Gesamtbetrag (brutto)", "Nettobetrag", "MwSt",
     "Betrag Insolvenzforderung", "Betrag zahlbar", "Warum Insolvenzforderung", "Anmerkung", "Status",
 ]
 
@@ -31,7 +34,8 @@ AMPEL_LABEL = {
     "gruen": "GRUEN - laufendes Verfahren (ab Stichtag)",
     "in_verarbeitung": "IN VERARBEITUNG",
 }
-BETRAG_SPALTEN = {"Gesamtbetrag", "Betrag Insolvenzforderung", "Betrag zahlbar"}
+BETRAG_SPALTEN = {"Gesamtbetrag (brutto)", "Nettobetrag", "MwSt",
+                   "Betrag Insolvenzforderung", "Betrag zahlbar"}
 
 
 def _ampel_key(r):
@@ -89,7 +93,8 @@ def _detailblatt(wb, titel, rechnungen, projekt, zahllauf):
                 r.get("rechnungsnummer"), r.get("rechnungsdatum"),
                 r.get("leistungsdatum_text"), r.get("leistungs_start"), r.get("leistungs_ende"),
                 r.get("leistungstage_gesamt"), r.get("leistungstage_vor_stichtag"),
-                r.get("gesamtbetrag"), r.get("betrag_insolvenzforderung"), r.get("betrag_zahhlbar"),
+                r.get("gesamtbetrag"), netto_eff(r), r.get("mwst"),
+                r.get("betrag_insolvenzforderung"), r.get("betrag_zahhlbar"),
                 r.get("ampel") or farbe, r.get("ki_anmerkung"), _begruendung(r, projekt),
                 r.get("status"), _korrektur_text(r), r.get("dateiname"), r.get("upload_am"),
             ])
@@ -107,6 +112,8 @@ def _detailblatt(wb, titel, rechnungen, projekt, zahllauf):
                    sum(g.get("leistungstage_gesamt") or 0 for g in gruppe),
                    sum(g.get("leistungstage_vor_stichtag") or 0 for g in gruppe),
                    round(sum(g.get("gesamtbetrag") or 0 for g in gruppe), 2),
+                   round(sum(netto_eff(g) for g in gruppe), 2),
+                   round(sum(g.get("mwst") or 0 for g in gruppe), 2),
                    round(sum(g.get("betrag_insolvenzforderung") or 0 for g in gruppe), 2),
                    round(sum(g.get("betrag_zahhlbar") or 0 for g in gruppe), 2)])
         for c in ws[ws.max_row]:
@@ -162,19 +169,23 @@ def export_zahllauf_xlsx(rechnungen, projekt, zahllauf, out_path):
             r.get("rechnungsnummer"), r.get("dateiname"), r.get("leistungsdatum_text"),
             r.get("leistungs_start"), r.get("leistungs_ende"),
             r.get("leistungstage_gesamt"), r.get("leistungstage_vor_stichtag"),
-            r.get("gesamtbetrag"), r.get("betrag_insolvenzforderung"), r.get("betrag_zahhlbar"),
+            r.get("gesamtbetrag"), netto_eff(r), r.get("mwst"),
+            r.get("betrag_insolvenzforderung"), r.get("betrag_zahhlbar"),
             _begruendung(r, projekt), r.get("ki_anmerkung"), r.get("status"),
         ])
         row = ws4[ws4.max_row]
         for c in row:
             c.fill = PatternFill(start_color=AMPEL_FARBEN_HELL["rot"], end_color=AMPEL_FARBEN_HELL["rot"], fill_type="solid")
-        for name in {"Gesamtbetrag", "Betrag Insolvenzforderung", "Betrag zahlbar"}:
+        for name in {"Gesamtbetrag (brutto)", "Nettobetrag", "MwSt",
+                     "Betrag Insolvenzforderung", "Betrag zahlbar"}:
             ws4.cell(row=row[0].row, column=ABGRENZEN_SPALTEN.index(name) + 1).number_format = "#,##0.00 €"
     if abzugrenzen:
         ws4.append(["Summe", "", "", "", "",
                     sum(r.get("leistungstage_gesamt") or 0 for r in abzugrenzen),
                     sum(r.get("leistungstage_vor_stichtag") or 0 for r in abzugrenzen),
                     round(sum(r.get("gesamtbetrag") or 0 for r in abzugrenzen), 2),
+                    round(sum(netto_eff(r) for r in abzugrenzen), 2),
+                    round(sum(r.get("mwst") or 0 for r in abzugrenzen), 2),
                     round(sum(r.get("betrag_insolvenzforderung") or 0 for r in abzugrenzen), 2),
                     round(sum(r.get("betrag_zahhlbar") or 0 for r in abzugrenzen), 2)])
         for c in ws4[ws4.max_row]:

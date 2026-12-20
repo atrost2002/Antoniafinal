@@ -78,3 +78,52 @@ def test_stichtag_eroeffnung_vorrang():
 def test_anmerkung_enthaelt_hinweis():
     txt = anmerkung("gelb", "Widerspruch: Anhang-Mail bestaetigt Lieferdatum 05.10.2026, Rechnung nennt 01.10.2026", date(2026, 10, 9))
     assert "Prueffall" in txt and "Widerspruch" in txt
+
+
+from pruefung import parse_betrag, betraege_plausibel, netto_eff
+
+
+def test_parse_betrag_formate():
+    assert parse_betrag(None) is None
+    assert parse_betrag("") is None
+    assert parse_betrag("abc") is None
+    assert parse_betrag(894.39) == 894.39
+    assert parse_betrag(1000) == 1000.0
+    assert parse_betrag("894,39") == 894.39
+    assert parse_betrag("1.234,56") == 1234.56
+    assert parse_betrag("1.234,56 EUR") == 1234.56
+    assert parse_betrag("1.234,56 €") == 1234.56
+    assert parse_betrag("1,234.56") == 1234.56
+    assert parse_betrag("1234.56") == 1234.56
+    assert parse_betrag("44.259,62") == 44259.62
+    assert parse_betrag("1.234") == 1234.0      # Tausender, keine Dezimalstelle
+    assert parse_betrag("950.05") == 950.05
+    assert parse_betrag("19.001,00") == 19001.0
+
+
+def test_betraege_plausibel_ki_fehler():
+    # KI hat 19001.0 als netto gelesen, brutto ist 950.05 -> netto verwerfen
+    g, n, m = betraege_plausibel(950.05, 19001.0, None)
+    assert g == 950.05 and n is None and m is None
+    # mwst gesetzt, netto fehlt -> netto = brutto - mwst
+    g, n, m = betraege_plausibel(3407.11, None, 543.99)
+    assert n == round(3407.11 - 543.99, 2) and m == 543.99
+    # netto gesetzt, mwst fehlt -> mwst = brutto - netto
+    g, n, m = betraege_plausibel(87.63, 73.64, None)
+    assert m == round(87.63 - 73.64, 2)
+    # netto == brutto trotz mwst -> netto korrigieren
+    g, n, m = betraege_plausibel(775.0, 775.0, 122.75)
+    assert n == round(775.0 - 122.75, 2)
+    # netto + mwst passt nicht zu brutto -> mwst anpassen
+    g, n, m = betraege_plausibel(100.0, 84.0, 19.0)
+    assert m == 16.0
+    # mwst > brutto -> mwst verwerfen
+    g, n, m = betraege_plausibel(50.0, None, 99.0)
+    assert m is None
+
+
+def test_netto_eff():
+    assert netto_eff({"nettobetrag": 751.59, "gesamtbetrag": 894.39, "mwst": None}) == 751.59
+    assert netto_eff({"nettobetrag": None, "gesamtbetrag": 100.0, "mwst": 19.0}) == 81.0
+    assert netto_eff({"nettobetrag": None, "gesamtbetrag": 100.0, "mwst": None}) == 100.0
+    assert netto_eff({"nettobetrag": None, "gesamtbetrag": None, "mwst": None}) == 0

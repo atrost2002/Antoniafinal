@@ -53,7 +53,7 @@ def test_export_zwei_bereiche(tmp_path):
     assert r1[SPALTEN.index("Betrag zahlbar")] == 2300.0
     assert r1[SPALTEN.index("Ampel")] == "rot"
     assert any(str(row[0]).startswith("Summe rot") for row in alle)
-    betrag_col = SPALTEN.index("Gesamtbetrag") + 1
+    betrag_col = SPALTEN.index("Gesamtbetrag (brutto)") + 1
     assert ws.cell(row=alle.index(r1) + 1, column=betrag_col).number_format == "#,##0.00 €"
 
     # Detailblatt freigegeben: R-1002

@@ -7,7 +7,9 @@
   <label>Rechnungsnummer <input name="rechnungsnummer" value="{{ r.rechnungsnummer or '' }}"></label>
   <label>Rechnungsdatum <input name="rechnungsdatum" value="{{ r.rechnungsdatum or '' }}" placeholder="JJJJ-MM-TT"></label>
   <label>Leistungsdatum/-zeitraum (Text) <input name="leistungsdatum_text" value="{{ r.leistungsdatum_text or '' }}"></label>
-  <label>Gesamtbetrag <input name="gesamtbetrag" value="{{ r.gesamtbetrag if r.gesamtbetrag is not none else '' }}"></label>
+  <label>Gesamtbetrag (brutto, €) <input name="gesamtbetrag" value="{{ r.gesamtbetrag if r.gesamtbetrag is not none else '' }}"></label>
+  <label>Nettobetrag (€) <input name="nettobetrag" value="{{ r.nettobetrag if r.nettobetrag is not none else '' }}"></label>
+  <label>MwSt (€) <input name="mwst" value="{{ r.mwst if r.mwst is not none else '' }}"></label>
   <label>Ampel
     <select name="ampel">
       {% for f in ["rot", "gelb", "gruen"] %}
