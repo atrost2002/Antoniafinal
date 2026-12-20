@@ -72,6 +72,9 @@
       <tr><th>zahlbar</th><td>{{ "%.2f"|format(r.betrag_zahhlbar or 0) }} €</td></tr>
       <tr><th>Anmerkung</th><td>{{ r.ki_anmerkung or "–" }}</td></tr>
     </table>
+    <p class="meta">PDF-Markierung: <span class="ampel ampel-gruen">grün</span> = Leistungsdatum im richtigen Zeitraum ·
+      <span class="ampel ampel-rot">rot</span> = Insolvenzforderung (Datum vor Stichtag) ·
+      <span class="ampel ampel-gelb">gelb</span> = Prüffall (woran ich mich orientiert habe, steht in der Anmerkung)</p>
     <p>
       <iframe src="/rechnung/{{ r.id }}/datei" title="{{ r.dateiname }}" width="100%" height="550px"></iframe>
     </p>

@@ -25,6 +25,12 @@ der Rechnung "gem. Lieferschein" / "lt. Lieferschein", ist das Datum bzw. der St
 des angehängten Lieferscheins massgeblich. Werte auch Daten in
 Leistungsnachweisen aus, die auf das Leistungsdatum rückschliessen lassen.
 Markiere Seiten, auf denen eine NEUE Rechnung beginnt (neue Rechnungsnummer/Kopf).
+WICHTIG: Gehe ALLE Seiten logisch durch und suche nach JEDEM Datum, das eine Leistung
+sein koennte: "Leistungszeitraum", "Zeitraum", einzelne Leistungen/Punkte mit Datum
+(z. B. in Anhaengen), Lieferscheine, Stempel, handschriftliche Daten. Jedes Datum bei
+einer Leistung ist ein Leistungsdatum-Kandidat. Liste alle Kandidaten in
+"leistungsdaten_kandidaten" (jeweils Datum + wo gefunden). Falls nur ein Kandidat ->
+leistungs_start/leistungs_ende setzen. Falls Zeitraum -> Start/Ende des Zeitraums.
 "anmerkung": maximal 1-2 kurze Saetze, worauf sich deine Einschaetzung stuetzt.
 
 Gib NUR ein JSON-Array zurueck, ein Objekt pro Seite, in Seitenreihenfolge:
@@ -39,6 +45,7 @@ Gib NUR ein JSON-Array zurueck, ein Objekt pro Seite, in Seitenreihenfolge:
     "leistungs_ende": "JJJJ-MM-TT" oder null,
     "gesamtbetrag": Zahl oder null,
     "abgegrenzter_betrag": Zahl oder null,
+    "leistungsdaten_kandidaten": ["JJJJ-MM-TT (wo gefunden)", "..."],
     "widerspruch": "konkrete Beschreibung, wenn Anhang von der Rechnung abweicht" oder null,
     "unsicher": true/false,
     "anmerkung": "deine Anmerkung/Einschaetzung, worauf sie sich bezieht"

@@ -254,11 +254,47 @@ def dateien(request: Request, zid: int, ampel: str = "alle", rid: int | None = N
         "fortschritt": fortschritt(rechnungen)})
 
 
+AMPEL_FARBE = {"rot": (0.85, 0.1, 0.1), "gelb": (0.95, 0.75, 0.0), "gruen": (0.0, 0.6, 0.0)}
+
+
+def markiere_pdf(src, dst, r):
+    """Markiert im PDF alle gefundenen Datums-/Leistungsangaben farbig nach Ampel."""
+    import pymupdf
+    farbe = AMPEL_FARBE.get(r.get("ampel") or "gelb", AMPEL_FARBE["gelb"])
+    suchbegriffe = set()
+    for key in ("leistungsdatum_text", "rechnungsdatum", "leistungs_start", "leistungs_ende"):
+        v = r.get(key)
+        if v:
+            suchbegriffe.add(str(v))
+            if "-" in str(v) and len(str(v)) == 10:
+                y, m, d = str(v).split("-")
+                suchbegriffe.add(f"{d}.{m}.{y}")
+    for begriff in ("Leistungszeitraum", "Leistungsdatum", "Lieferdatum", "Zeitraum",
+                    "Wareneingang", "gem. Lieferschein", "lt. Lieferschein"):
+        suchbegriffe.add(begriff)
+    doc = pymupdf.open(src)
+    for page in doc:
+        for begriff in suchbegriffe:
+            for rect in page.search_for(begriff):
+                annot = page.add_highlight_annot(rect)
+                annot.set_colors(stroke=farbe)
+                annot.update()
+    doc.save(dst, garbage=3, deflate=True)
+    doc.close()
+
+
 @app.get("/rechnung/{rid}/datei")
 def rechnung_datei(rid: int, auth=Depends(check_auth)):
     r = db.get_rechnung(rid)
     path = os.path.join(UPLOAD_DIR, str(r["zahllauf_id"]), r["dateiname"])
     ext = os.path.splitext(r["dateiname"])[1].lower()
+    if ext == ".pdf":
+        markiert = path + ".markiert.pdf"
+        try:
+            markiere_pdf(path, markiert, r)
+            path = markiert
+        except Exception:
+            pass  # Original ausliefern
     media = "application/pdf" if ext == ".pdf" else "image/*"
     return FileResponse(path, media_type=media, filename=r["dateiname"],
                         content_disposition_type="inline")

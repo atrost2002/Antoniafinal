@@ -36,7 +36,8 @@ button { padding: 8px 16px; background: #1f2937; color: #fff; border: 0; border-
 .karte h3 { margin: 0 0 8px; font-size: 17px; }
 .karte .meta { color: #6b7280; font-size: 13px; margin: 4px 0; }
 .badge { display: inline-block; background: #eef0f3; border-radius: 10px; padding: 2px 10px; font-size: 13px; }
-.ampel-zeile .ampel { margin-right: 6px; font-size: 12px; }
+.ampel-zeile { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+.ampel-zeile .ampel { font-size: 12px; }
 .form-karte { background: #fff; border: 1px solid #ddd; border-radius: 8px; padding: 16px; max-width: 480px; }
 .legende { background: #fff; border: 1px solid #ddd; border-radius: 8px; padding: 10px 14px; font-size: 13px; margin: 12px 0; }
 .legende .ampel { margin: 0 4px 0 10px; }
