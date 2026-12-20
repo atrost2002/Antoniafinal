@@ -161,7 +161,8 @@ def extract_file(path, vision_fn=None, client=None):
             akt["seiten_ende"] = i + 1
         f = akt["felder"]
         for k in ("rechnungsnummer", "rechnungsdatum", "leistungsdatum_text",
-                  "leistungs_start", "leistungs_ende", "gesamtbetrag", "nettobetrag", "mwst", "abgegrenzter_betrag"):
+                  "leistungs_start", "leistungs_ende", "gesamtbetrag", "nettobetrag", "mwst", "abgegrenzter_betrag",
+                  "leistungsdaten_kandidaten"):
             if daten.get(k) is not None and f.get(k) is None:
                 f[k] = daten[k]
         if daten.get("widerspruch"):

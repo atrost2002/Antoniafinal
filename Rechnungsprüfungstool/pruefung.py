@@ -80,6 +80,21 @@ def parse_leistungszeitraum(text, rechnungsdatum=None, heute=None):
 MONATE_KEYS = "|".join(MONATE.keys())
 
 
+def alle_daten_in_text(text):
+    """Alle Datumsangaben/Zeiträume in einem Text als Liste von (start, ende)."""
+    if not text:
+        return []
+    out = []
+    p = parse_leistungszeitraum(text)
+    if p:
+        out.append(p)
+    for m in re.finditer(DATUM, text):
+        d = _d(m.group(1), m.group(2), m.group(3))
+        if (d, d) not in out:
+            out.append((d, d))
+    return out
+
+
 def stichtag(projekt):
     """Maßgeblicher Stichtag: Eröffnungsdatum falls gesetzt, sonst Antragsstellung."""
     raw = projekt.get("datum_eroeffnung") or projekt.get("datum_antragsstellung")

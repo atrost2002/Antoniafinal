@@ -60,9 +60,20 @@ def pruefe_rechnung(projekt, f):
             ende = date.fromisoformat(f["leistungs_ende"])
         except ValueError:
             start = ende = None
-    # Unsicher nur wenn gar kein Leistungsdatum gefunden ODER Widerspruch;
-    # wenn ein Datum gefunden wurde, wird es konsequent nach Zeitraum bewertet (gruen/rot).
-    unsicher = (start is None or ende is None) or bool(f.get("widerspruch"))
+    # ALLE gefundenen Datumsangaben auswerten: aus Kandidaten-Liste UND aus
+    # Anmerkung/Widerspruch (Folgeseiten, Lieferscheine, Stempel). min/max ueber alle.
+    kandidaten = []
+    for k in (f.get("leistungsdaten_kandidaten") or []):
+        kandidaten.extend(pruefung.alle_daten_in_text(str(k)))
+    for t in (f.get("anmerkung") or "", f.get("widerspruch") or "", f.get("leistungsdatum_text") or ""):
+        kandidaten.extend(pruefung.alle_daten_in_text(t))
+    if kandidaten:
+        k_start = min(k[0] for k in kandidaten)
+        k_ende = max(k[1] for k in kandidaten)
+        start = min(start or k_start, k_start)
+        ende = max(ende or k_ende, k_ende)
+    # Unsicher nur wenn gar kein Leistungsdatum gefunden; Widerspruch landet in der Anmerkung.
+    unsicher = start is None or ende is None
     betrag = f.get("gesamtbetrag") or 0.0
     if start and ende:
         ab = pruefung.abgrenzung(betrag, start, ende, st)
