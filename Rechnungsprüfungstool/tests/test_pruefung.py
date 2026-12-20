@@ -202,3 +202,20 @@ def test_nur_einzeldaten_keine_tageaufteilung():
     ab2 = abgrenzung_positionen(pos, 1000.0, _date(2026, 10, 9), _date(2026, 10, 1), _date(2026, 10, 31))
     assert ab2["betrag_insolvenzforderung"] == round(500 + 200 * 8 / 31, 2)
     assert ab2["betrag_zahhlbar"] == round(1000.0 - ab2["betrag_insolvenzforderung"], 2)
+
+
+def test_position_mit_eigenem_zeitraum_pro_rata_und_einzeldatum_ganz():
+    from pruefung import parse_positionen, abgrenzung_positionen
+    st = _date(2026, 10, 9)
+    # Position mit Einzeldatum 03.10. (500 €) -> GANZ Insolvenzforderung
+    # Position mit Einzeldatum 30.10. (300 €) -> GANZ zahlbar
+    # Position mit Zeitraum 01.10.-31.10. (310 €) -> pro-rata 8/31 vor Stichtag = 80 €
+    pos = parse_positionen([
+        {"datum": "2026-10-03", "betrag": 500.0, "text": "A"},
+        {"datum": "2026-10-30", "betrag": 300.0, "text": "B"},
+        {"start": "2026-10-01", "ende": "2026-10-31", "betrag": 310.0, "text": "Zeitraum-Leistung"},
+    ])
+    ab = abgrenzung_positionen(pos, 1110.0, st)
+    assert ab["betrag_insolvenzforderung"] == 500.0 + 80.0      # 580.00
+    assert ab["betrag_zahhlbar"] == 300.0 + 230.0               # 530.00
+    assert ab["betrag_insolvenzforderung"] == 580.0 and ab["betrag_zahhlbar"] == 530.0

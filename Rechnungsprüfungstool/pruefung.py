@@ -151,8 +151,21 @@ def abgrenzung(gesamtbetrag, start, ende, stichtag_):
     }
 
 
+def _iso_d(v):
+    if not v:
+        return None
+    try:
+        return date.fromisoformat(str(v)[:10])
+    except ValueError:
+        return None
+
+
 def parse_positionen(raw):
-    """KI-leistungspositionen -> Liste [{datum, betrag, text}] (nur mit Betrag oder Datum)."""
+    """KI-leistungspositionen -> Liste [{datum, start, ende, betrag, text}].
+
+    Position mit einzelnem datum -> datum=start=ende (wird als Ganzes zugeordnet).
+    Position mit Zeitraum -> start/ende (wird pro-rata aufgeteilt).
+    """
     import json as _json
     if not raw:
         return []
@@ -166,35 +179,45 @@ def parse_positionen(raw):
         if not isinstance(p, dict):
             continue
         betrag = parse_betrag(p.get("betrag"))
-        datum = None
-        if p.get("datum"):
-            try:
-                datum = date.fromisoformat(str(p["datum"])[:10])
-            except ValueError:
-                datum = None
-        if betrag is not None or datum is not None:
-            out.append({"datum": datum, "betrag": betrag,
+        datum = _iso_d(p.get("datum"))
+        start = _iso_d(p.get("start") or p.get("zeitraum_start")) or datum
+        ende = _iso_d(p.get("ende") or p.get("zeitraum_ende") or p.get("bis")) or datum
+        if betrag is not None or start is not None:
+            out.append({"datum": datum, "start": start, "ende": ende, "betrag": betrag,
                         "text": p.get("text") or p.get("beschreibung") or ""})
     return out
 
 
 def abgrenzung_positionen(positionen, gesamtbetrag, stichtag_, start=None, ende=None):
-    """Positionsgenaue Abgrenzung: jede Position mit Datum wird ihrem Datum zugeordnet
-    (vor Stichtag = Insolvenzforderung, ab Stichtag = zahlbar). Positionen ohne Datum
-    und der Restbetrag ohne Position werden über den Gesamtzeitraum taggenau abgegrenzt
-    (falls bekannt), sonst zahlbar."""
+    """Positionsgenaue Abgrenzung: Position mit EINZELDATUM wird als Ganzes zugeordnet
+    (vor Stichtag = Insolvenzforderung, ab Stichtag = zahlbar); Position mit EIGENEM
+    ZEITRAUM (start != ende) wird pro-rata aufgeteilt. Restbetrag ohne Position wird nur
+    bei echtem Gesamtzeitraum (start != ende) taggenau abgegrenzt, sonst zahlbar."""
     pos_sum = sum(p["betrag"] or 0.0 for p in positionen)
     ins = zahl = 0.0
     n_pre = 0
+    n_gesamt = 0
     for p in positionen:
         b = p["betrag"] or 0.0
-        if p["datum"] and p["datum"] < stichtag_:
+        s = p.get("start") or p.get("datum")
+        e = p.get("ende") or p.get("datum")
+        if s and e and s != e:
+            # Position MIT EIGENEM ZEITRAUM -> pro-rata innerhalb der Position (Tage)
+            ab = abgrenzung(b, s, e, stichtag_)
+            ins += ab["betrag_insolvenzforderung"]
+            zahl += ab["betrag_zahhlbar"]
+            n_pre += ab["n_pre"]
+            n_gesamt += ab["n_gesamt"]
+        elif s and s < stichtag_:
+            # Position mit Einzeldatum vor Stichtag -> als Ganzes Insolvenzforderung
             ins += b
             n_pre += 1
+            n_gesamt += 1
         else:
-            zahl += b  # ab Stichtag oder ohne Datum -> zahlbar
+            # ab Stichtag oder ohne Datum -> als Ganzes zahlbar
+            zahl += b
+            n_gesamt += 1
     rest = round((gesamtbetrag or 0.0) - pos_sum, 2)
-    n_gesamt = len(positionen)
     # Pro-rata auf Tage NUR bei echtem Zeitraum (start != ende: von-bis, Monat, Jahr).
     # Bei nur expliziten Einzeldaten (start == ende) wird NICHT auf Tage runtergerechnet.
     if rest > 0.005 and start and ende and start != ende:
