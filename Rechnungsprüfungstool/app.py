@@ -493,7 +493,7 @@ def freigeben(rid: int, auth=Depends(check_auth)):
     if r.get("ampel") == "gelb":
         felder["ampel"] = "gruen"  # gelb + freigegeben -> gruen
     db.update_review(rid, "freigegeben", felder=felder or None)
-    return RedirectResponse(f"/zahllauf/{r['zahllauf_id']}/dateien", status_code=303)
+    return _redirect_naechste_rechnung(r)
 
 
 @app.post("/rechnung/{rid}/nicht_freigeben")
@@ -503,7 +503,7 @@ def nicht_freigeben(rid: int, auth=Depends(check_auth)):
     if r.get("ampel") != "rot":
         felder["ampel"] = "rot"  # nicht freigegeben = Insolvenzforderung (ggf. mit Abgrenzungsvorschlag)
     db.update_review(rid, "nicht_freigegeben", felder=felder or None)
-    return RedirectResponse(f"/zahllauf/{r['zahllauf_id']}/dateien", status_code=303)
+    return _redirect_naechste_rechnung(r)
 
 
 @app.post("/rechnung/{rid}/abzugrenzen")
@@ -519,7 +519,7 @@ def abzugrenzen(rid: int, betrag_insolvenzforderung: str = Form(""),
             if parsed is not None:
                 felder[key] = parsed
     db.update_review(rid, "abzugrenzen", korrektur=felder or None, felder=felder or None)
-    return RedirectResponse(f"/zahllauf/{r['zahllauf_id']}/dateien", status_code=303)
+    return _redirect_naechste_rechnung(r)
 
 
 @app.get("/rechnung/{rid}", response_class=HTMLResponse)
@@ -562,10 +562,28 @@ def review(rid: int, status: str = Form(...),
     if ki_anmerkung:
         felder["ki_anmerkung"] = ki_anmerkung
     db.update_review(rid, status, korrektur=felder or None, felder=felder or None)
-    return RedirectResponse(f"/zahllauf/{r['zahllauf_id']}/dateien", status_code=303)
+    return _redirect_naechste_rechnung(r)
 
 
 UNGEPRUEFTE_STATUS = ("offen", "in_verarbeitung", "manuelle_pruefung")
+
+
+def _redirect_naechste_rechnung(r):
+    """Nach dem Bearbeiten automatisch zur nächsten Rechnung springen:
+    zuerst die nächste UNGEPRÜFTE, sonst die nächste in der Liste."""
+    zid = r["zahllauf_id"]
+    recs = db.list_rechnungen(zid)  # ORDER BY id DESC
+    naechste = next((x["id"] for x in recs
+                     if x["id"] != r["id"] and x.get("status") in UNGEPRUEFTE_STATUS), None)
+    if naechste is None:
+        ids = [x["id"] for x in recs]
+        if r["id"] in ids:
+            i = ids.index(r["id"])
+            naechste = ids[i + 1] if i + 1 < len(ids) else None
+    url = f"/zahllauf/{zid}/dateien"
+    if naechste is not None:
+        url += f"?rid={naechste}"
+    return RedirectResponse(url, status_code=303)
 
 
 def _netto_eff(r):

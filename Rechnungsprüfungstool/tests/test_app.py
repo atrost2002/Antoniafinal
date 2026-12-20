@@ -176,3 +176,23 @@ def test_markiere_pdf_markiert_nur_leistungsdaten(tmp_path):
     n_orig = sum(1 for pg in doc3 for _ in (pg.annots() or []))
     doc3.close()
     assert n_orig == 0
+
+
+def test_freigeben_springt_zur_naechsten_ungeprueften(monkeypatch):
+    monkeypatch.setattr("app.extract_file", fake_extract)
+    pid = db.create_projekt("Auto-Weiter", "2026-10-09")
+    zid = db.create_zahllauf(pid, "ZL Auto", "einzelne_pdfs")
+    r1 = db.insert_rechnung(zid, "a.pdf", {"status": "offen", "ampel": "gruen", "gesamtbetrag": 10.0})
+    r2 = db.insert_rechnung(zid, "b.pdf", {"status": "offen", "ampel": "gelb", "gesamtbetrag": 20.0})
+    r3 = db.insert_rechnung(zid, "c.pdf", {"status": "offen", "ampel": "rot", "gesamtbetrag": 30.0})
+    resp = client.post(f"/rechnung/{r3}/freigeben", auth=AUTH, follow_redirects=False)
+    assert resp.status_code == 303
+    loc = resp.headers["location"]
+    # r3 ist freigegeben -> naechste ungepruefte ist r2 (id DESC: r3,r2,r1 -> r2)
+    assert f"rid={r2}" in loc and f"/zahllauf/{zid}/dateien" in loc
+    # r2 freigeben -> naechste ungepruefte r1
+    resp2 = client.post(f"/rechnung/{r2}/freigeben", auth=AUTH, follow_redirects=False)
+    assert f"rid={r1}" in resp2.headers["location"]
+    # alle geprueft -> keine rid mehr (oder letzte bleibt)
+    resp3 = client.post(f"/rechnung/{r1}/freigeben", auth=AUTH, follow_redirects=False)
+    assert f"/zahllauf/{zid}/dateien" in resp3.headers["location"]
