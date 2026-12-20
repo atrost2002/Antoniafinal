@@ -1,5 +1,5 @@
 # Terminal-Verlauf — alle Befehle + Ausgaben der Session cd94c1a3
-# Stand: 2026-12-20 19:28:21 · Events: 883
+# Stand: 2026-12-20 19:39:47 · Events: 904
 
 
 $ [13:22:09] skill.read: {"name": "vibe:vibe"}
@@ -2480,3 +2480,45 @@ $ [19:28:00] process.start: {"command": "env RECHNUNGSTOOL_PASSWORD=vibe-test-20
 $ [19:28:08] file_system.bash: {"command": "sleep 5; AUTH=$(echo -n \"berater:vibe-test-2026\" | base64); echo \"Scan-Bild id=9 page=1:\"; curl -s -o /dev/null -w \"%{http_code} %{content_type} %{size_download}B\\n\" -H \"Authorization: Basic $AUTH\" \"http://localhost:8000/rechnung/9/bild?page=1\" --max-time 15; echo \"dateien-Seite mit Scan (rid=9):\"; curl -s -H \"Authorization: Basic $AUTH\" \"http://localhost:8000/zahllauf …[gekürzt]
 
 $ [19:28:21] file_system.bash: {"command": "cd /workspaces/Antoniafinal && git add -A && git commit -q -m \"fix: Scans (PDF ohne Textebene) werden in der Prüfung zuverlässig angezeigt — alle Seiten als PNG gerendert (neue Route /rechnung/<id>/bild, mit Markierungen nur in-memory) statt iframe; zusätzlich immer 'PDF in neuem Tab öffnen'; Fallback-Notiz im PDF auch wenn kein Leistungsdatum gefunden; iframe für Text-PDFs größer (7 …[gekürzt]
+
+$ [19:28:21] file_system.bash: {"command": "cd /workspaces/Antoniafinal && git add -A && git commit -q -m \"fix: Scans (PDF ohne Textebene) werden in der Prüfung zuverlässig angezeigt — alle Seiten als PNG gerendert (neue Route /rechnung/<id>/bild, mit Markierungen nur in-memory) statt iframe; zusätzlich immer 'PDF in neuem Tab öffnen'; Fallback-Notiz im PDF auch wenn kein Leistungsdatum gefunden; iframe für Text-PDFs größer (7 …[gekürzt]
+
+$ [19:35:00] file_system.bash: {"command": "cd /workspaces/Antoniafinal/Rechnungsprüfungstool && python3 - <<'EOF'\nimport os, glob, pymupdf\nfor pat in (\"uploads/*/Testrechnung_09.pdf\", \"uploads/*/Neue_Testrechnung_29.pdf\", \"uploads/*/Komplexe_Testrechnung_09.pdf\"):\n    for f in glob.glob(pat):\n        doc = pymupdf.open(f)\n        t = \"\\n\".join(p.get_text() for p in doc)\n        doc.close()\n        if \"ladung\" …[gekürzt]
+
+$ [19:35:27] file_system.bash: {"command": "cd /workspaces/Antoniafinal/Rechnungsprüfungstool && python3 - <<'EOF'\np = open(\"pruefung.py\").read()\np = p.replace('Echte_LEISTUNG_RE = re.compile(r\"wareneingang|eingang|verbrauch|montage|installation|leistung erbracht|erbracht\", re.I)',\n              'Echte_LEISTUNG_RE = re.compile(r\"wareneingang|eingang|verbrauch|montage|installation|entladung|leistung erbracht|erbracht\",  …[gekürzt]
+
+$ [19:35:35] file_system.bash: {"command": "cd /workspaces/Antoniafinal/Rechnungsprüfungstool && python3 -m pytest tests/ -q 2>&1 | grep -E \"FAILED\" ; python3 -m pytest tests/test_pruefung.py::test_verladung_ignoriert_entladung_zaehlt_pro_datum tests/test_app.py::test_entladung_nach_stichtag_ganze_rechnung_zahlbar 2>&1 | grep -B6 \"assert\" | head -30", "timeout_seconds": 120}
+
+$ [19:35:51] file_system.edit: {"file_path": "/workspaces/Antoniafinal/Rechnungsprüfungstool/pruefung.py", "new_string": "def _datum_kontext_ok(seg, m):\n    \"\"\"Prüft das direkte Umfeld VOR dem Datum (Wort davor): Bestellkontext oder reine\n    Anlieferung/Verladung (ohne Entladung/Wareneingang) -> Datum ignorieren.\n    'Verladung 08.10.2026, Entladung 20.10.2026' -> nur 20.10. zählt.\"\"\"\n    fenster = seg[max(0, m.start …[gekürzt]
+
+$ [19:36:03] file_system.bash: {"command": "cd /workspaces/Antoniafinal/Rechnungsprüfungstool && python3 -m pytest tests/ -q 2>&1 | tail -1", "timeout_seconds": 120}
+
+$ [19:36:10] file_system.bash: {"command": "cd /workspaces/Antoniafinal/Rechnungsprüfungstool && python3 -c \"\nimport sys; sys.path.insert(0,'.')\nfrom pruefung import leistungsdaten_aus_text, segmente, _datum_kontext_ok, DATUM\nimport re\nt = 'Frachtbrief: Verladung 08.10.2026, Entladung 20.10.2026'\nfor seg in segmente(t):\n    for m in re.finditer(DATUM, seg):\n        fenster = seg[max(0, m.start()-25): min(len(seg), m.end …[gekürzt]
+
+$ [19:36:25] file_system.bash: {"command": "cd /workspaces/Antoniafinal/Rechnungsprüfungstool && python3 - <<'EOF'\np = open(\"pruefung.py\").read()\np = p.replace('NICHT_LEISTUNG_RE = re.compile(r\"anlieferung|verladen|bereitstellung|abholung|transport\", re.I)',\n              'NICHT_LEISTUNG_RE = re.compile(r\"anliefer|verlad|bereitstellung|abholung|transport\", re.I)')\nopen(\"pruefung.py\",\"w\").write(p)\nprint(\"ok\")\nE …[gekürzt]
+
+$ [19:37:11] file_system.bash: {"command": "cd /workspaces/Antoniafinal/Rechnungsprüfungstool && python3 -c \"\nimport sys; sys.path.insert(0,'.')\nfrom pruefung import leistungsdaten_aus_text, segmente, _datum_kontext_ok, DATUM, ist_kein_leistungskontext\nimport re\nt = 'Frachtbrief: Verladung 08.10.2026, Entladung 20.10.2026'\nfor seg in segmente(t):\n    for m in re.finditer(DATUM, seg):\n        fenster = seg[max(0, m.start …[gekürzt]
+
+$ [19:37:20] file_system.edit: {"file_path": "/workspaces/Antoniafinal/Rechnungsprüfungstool/pruefung.py", "new_string": "    for seg in segmente(str(text)):\n        if not ist_bestellkontext(seg) and not ist_kein_leistungskontext(seg):\n            p = parse_leistungszeitraum(seg)\n            # nur echte Zeitraeume (start != ende); Einzeldaten laufen unten ueber\n            # den kontextsensitiven DATUM-Loop (Fenster ums Da …[gekürzt]
+
+$ [19:37:24] file_system.bash: {"command": "cd /workspaces/Antoniafinal/Rechnungsprüfungstool && python3 -m pytest tests/ -q 2>&1 | tail -1", "timeout_seconds": 120}
+
+$ [19:37:29] file_system.bash: {"command": "cd /workspaces/Antoniafinal/Rechnungsprüfungstool && python3 -m pytest tests/ -q 2>&1 | grep FAILED; python3 -m pytest tests/test_app.py::test_entladung_nach_stichtag_ganze_rechnung_zahlbar 2>&1 | grep -B8 \"assert\" | head -20", "timeout_seconds": 120}
+
+$ [19:37:40] file_system.bash: {"command": "cd /workspaces/Antoniafinal/Rechnungsprüfungstool && python3 - <<'EOF'\nc = open(\"app.py\").read()\nold = '''    def _kandidaten_aus(text):\n        out = []\n        for seg in pruefung.segmente(text):\n            if pruefung.ist_bestellkontext(seg) or pruefung.ist_kein_leistungskontext(seg):\n                continue\n            if betrag_seg.search(seg):\n                continu …[gekürzt]
+
+$ [19:38:10] file_system.bash: {"command": "cd /workspaces/Antoniafinal/Rechnungsprüfungstool && python3 -m pytest tests/test_app.py::test_entladung_nach_stichtag_ganze_rechnung_zahlbar 2>&1 | grep -E \"assert '|leistungs_start\" | head -3; python3 -c \"\nimport sys; sys.path.insert(0,'.')\nimport app as appmod\nprojekt = {'datum_antragsstellung': '2026-10-09', 'datum_eroeffnung': None}\nf = {'leistungsdatum_text': 'Frachtbrief …[gekürzt]
+
+$ [19:38:17] file_system.bash: {"command": "cd /workspaces/Antoniafinal/Rechnungsprüfungstool && python3 -m pytest tests/test_app.py::test_entladung_nach_stichtag_ganze_rechnung_zahlbar -q 2>&1 | tail -3; python3 -m pytest tests/ -q 2>&1 | tail -1", "timeout_seconds": 120}
+
+$ [19:38:23] file_system.bash: {"command": "cd /workspaces/Antoniafinal/Rechnungsprüfungstool && python3 -m pytest tests/ -q 2>&1 | grep FAILED; python3 -m pytest tests/ 2>&1 | grep -B10 \"AssertionError\" | head -25", "timeout_seconds": 120}
+
+$ [19:38:48] file_system.edit: {"file_path": "/workspaces/Antoniafinal/Rechnungsprüfungstool/pruefung.py", "new_string": "def _datum_kontext_ok(seg, m):\n    \"\"\"Zerlegt das Segment an Trennern (, ; :) und prueft den Teil, in dem das Datum\n    steht: Bestellkontext oder reine Anlieferung/Verladung (ohne Entladung/Wareneingang)\n    -> Datum ignorieren. 'Verladung 08.10.2026, Entladung 20.10.2026' -> nur 20.10.;\n    '02.10.2 …[gekürzt]
+
+$ [19:38:56] file_system.bash: {"command": "cd /workspaces/Antoniafinal/Rechnungsprüfungstool && python3 -m pytest tests/ -q 2>&1 | tail -1", "timeout_seconds": 120}
+
+$ [19:39:04] file_system.bash: {"command": "cd /workspaces/Antoniafinal/Rechnungsprüfungstool && python3 -c \"\nimport sys; sys.path.insert(0,'.')\nimport app as appmod\nprojekt = {'datum_antragsstellung': '2026-10-09', 'datum_eroeffnung': None}\n# Testrechnung_09: Seite 1 'Leistungs-/Lieferzeitraum: 09.10.2026', Anlage: 'Verladung 08.10.2026, Entladung 09.10.2026'\nf = {'leistungsdatum_text': 'Leistungs-/ETIMEraum: 09.10.2026' …[gekürzt]
+
+$ [19:39:30] process.start: {"command": "env RECHNUNGSTOOL_PASSWORD=vibe-test-2026 RECHNUNGSTOOL_DB=/workspaces/Antoniafinal/Rechnungsprüfungstool/live.db python3 -m uvicorn app:app --port 8000 --host 0.0.0.0", "cwd": "/workspaces/Antoniafinal/Rechnungsprüfungstool"}
+
+$ [19:39:47] file_system.bash: {"command": "sleep 5; curl -s -o /dev/null -w \"live: %{http_code}\\n\" -u \"berater:vibe-test-2026\" http://localhost:8000/ --max-time 5 && cd /workspaces/Antoniafinal && git add -A && git commit -q -m \"fix: Verladung/Anlieferung vs. Entladung pro Datum kontextsensitiv — Segment wird an Trennern (,;:) zerlegt, Datum zaehlt nur wenn sein Teil kein Bestell-/Verlade-Kontext ist; 'Entladung' explizi …[gekürzt]
