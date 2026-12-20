@@ -95,6 +95,40 @@ def alle_daten_in_text(text):
     return out
 
 
+BESTELL_RE = re.compile(r"bestell|auftragsdatum|datum der bestellung|bestellt am", re.I)
+LIEFER_RE = re.compile(r"liefer|leistung|wareneingang|lieferschein|stichtag|rechnungsdatum.*(entspricht|gleich)", re.I)
+
+
+def segmente(text):
+    """Text in Segmente (Sätze/Zeilen/Aufzählungspunkte) splitten."""
+    if not text:
+        return []
+    return [s.strip() for s in re.split(r"[;\n\r]+|(?<=[.!?])\s+|\s+-\s+", str(text)) if s.strip()]
+
+
+def ist_bestellkontext(seg):
+    """Segment enthält nur Bestell-/Auftragsbezug (keinen Liefer-/Leistungsbezug)."""
+    return bool(BESTELL_RE.search(seg)) and not LIEFER_RE.search(seg)
+
+
+def leistungsdaten_aus_text(text):
+    """Datumsangaben als (start, ende), aber reine Bestell-/Auftragsdaten ignorieren.
+
+    'Bestellung 02.10.2026; Lieferung 18.10.2026' -> nur (18.10., 18.10.).
+    """
+    out = []
+    for seg in segmente(text):
+        if ist_bestellkontext(seg):
+            continue
+        out.extend(alle_daten_in_text(seg))
+    seen, res = set(), []
+    for d in out:
+        if d not in seen:
+            seen.add(d)
+            res.append(d)
+    return res
+
+
 def stichtag(projekt):
     """Maßgeblicher Stichtag: Eröffnungsdatum falls gesetzt, sonst Antragsstellung."""
     raw = projekt.get("datum_eroeffnung") or projekt.get("datum_antragsstellung")

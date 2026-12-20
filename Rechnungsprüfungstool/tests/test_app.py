@@ -196,3 +196,28 @@ def test_freigeben_springt_zur_naechsten_ungeprueften(monkeypatch):
     # alle geprueft -> keine rid mehr (oder letzte bleibt)
     resp3 = client.post(f"/rechnung/{r1}/freigeben", auth=AUTH, follow_redirects=False)
     assert f"/zahllauf/{zid}/dateien" in resp3.headers["location"]
+
+
+def test_bestellung_ignoriert_lieferung_zaehlt():
+    import app as appmod
+    from pruefung import leistungsdaten_aus_text, ist_bestellkontext
+    from datetime import date as _d
+    # Unit: kontextbewusstes Parsen
+    assert ist_bestellkontext("Bestellung 02.10.2026")
+    assert not ist_bestellkontext("Lieferung 18.10.2026")
+    res = leistungsdaten_aus_text("Bestellung 02.10.2026; Lieferung 18.10.2026")
+    assert res == [(_d(2026, 10, 18), _d(2026, 10, 18))]
+    # Ampel: Stichtag 09.10.2026, Lieferung 18.10. -> gruen (nicht rot wegen Bestellung 02.10.)
+    projekt = {"datum_antragsstellung": "2026-10-09", "datum_eroeffnung": None}
+    f = {"leistungsdatum_text": "Bestellung 02.10.2026; Lieferung 18.10.2026",
+         "leistungs_start": "2026-10-18", "leistungs_ende": "2026-10-18",
+         "rechnungsdatum": "2026-10-20", "gesamtbetrag": 500.0, "anmerkung": ""}
+    erg = appmod.pruefe_rechnung(projekt, f)
+    assert erg["leistungs_start"] == "2026-10-18"
+    assert erg["ampel"] == "gruen", f"erwartet gruen, got {erg['ampel']} ({erg['leistungs_start']})"
+    # Kandidat mit Bestelldatum darf nicht einfliessen
+    f2 = {"leistungsdatum_text": "Lieferung 18.10.2026",
+          "leistungsdaten_kandidaten": ["02.10.2026 (Bestelldatum - kein Leistungsdatum)", "18.10.2026 (Lieferung)"],
+          "gesamtbetrag": 500.0, "anmerkung": ""}
+    erg2 = appmod.pruefe_rechnung(projekt, f2)
+    assert erg2["leistungs_start"] == "2026-10-18" and erg2["ampel"] == "gruen"

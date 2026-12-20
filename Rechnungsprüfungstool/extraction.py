@@ -26,6 +26,10 @@ lassen, wenn kein echtes Leistungsdatum gefunden wurde.
 WICHTIG: Bestelldatum / Auftragsdatum / Datum der Bestellung ist KEIN Leistungsdatum und
 KEIN Lieferdatum — niemals als leistungs_start/leistungs_ende verwenden. Nur ein echtes
 Lieferdatum / Lieferscheindatum / Wareneingang zählt.
+Beispiel: "Bestellung 02.10.2026; Lieferung 18.10.2026" -> leistungs_start/leistungs_ende
+= 18.10.2026 (die Lieferung), NIEMALS 02.10.2026. In "leistungsdaten_kandidaten" jedes Datum
+mit Quelle labeln, z. B. "02.10.2026 (Bestelldatum - kein Leistungsdatum)" und
+"18.10.2026 (Lieferung)".
 WICHTIG: Handschriftliche Vermerke oder Stempel (z. B. Wareneingang) auf
 Lieferscheinen/Anhängen sind Leistungsdaten fuer die betreffende Ware. Steht auf
 der Rechnung "gem. Lieferschein" / "lt. Lieferschein", ist das Datum bzw. der Stempel

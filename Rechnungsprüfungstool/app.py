@@ -54,23 +54,32 @@ def pruefe_rechnung(projekt, f):
     heute = date.today()
     st = pruefung.stichtag(projekt)
     start = ende = None
-    parsed = pruefung.parse_leistungszeitraum(
-        f.get("leistungsdatum_text"), f.get("rechnungsdatum"), heute)
-    if parsed:
-        start, ende = parsed
-    elif f.get("leistungs_start") and f.get("leistungs_ende"):
+    # Leistungszeitraum aus Text — reine Bestell-/Auftrags-Segmente ignorieren
+    # ("Bestellung 02.10.2026; Lieferung 18.10.2026" -> nur Lieferung zaehlt)
+    leis = []
+    for seg in pruefung.segmente(f.get("leistungsdatum_text")):
+        if pruefung.ist_bestellkontext(seg):
+            continue
+        p = pruefung.parse_leistungszeitraum(seg, f.get("rechnungsdatum"), heute)
+        if p:
+            leis.append(p)
+    if f.get("leistungs_start") and f.get("leistungs_ende"):
         try:
-            start = date.fromisoformat(f["leistungs_start"])
-            ende = date.fromisoformat(f["leistungs_ende"])
+            leis.append((date.fromisoformat(f["leistungs_start"]),
+                         date.fromisoformat(f["leistungs_ende"])))
         except ValueError:
-            start = ende = None
+            pass
+    if leis:
+        start = min(x[0] for x in leis)
+        ende = max(x[1] for x in leis)
     # ALLE gefundenen Datumsangaben auswerten: aus Kandidaten-Liste UND aus
-    # Anmerkung/Widerspruch (Folgeseiten, Lieferscheine, Stempel). min/max ueber alle.
+    # Anmerkung/Widerspruch (Folgeseiten, Lieferscheine, Stempel) — kontextbewusst,
+    # Bestelldaten ohne Lieferbezug zaehlen nicht. min/max ueber alle.
     kandidaten = []
     for k in (f.get("leistungsdaten_kandidaten") or []):
-        kandidaten.extend(pruefung.alle_daten_in_text(str(k)))
+        kandidaten.extend(pruefung.leistungsdaten_aus_text(str(k)))
     for t in (f.get("anmerkung") or "", f.get("widerspruch") or "", f.get("leistungsdatum_text") or ""):
-        kandidaten.extend(pruefung.alle_daten_in_text(t))
+        kandidaten.extend(pruefung.leistungsdaten_aus_text(t))
     # Rechnungsdatum ist nur Leistungsdatum bei explizitem Hinweis im Text
     # ("Lieferdatum entspricht Rechnungsdatum" o.ä.) — sonst verwerfen.
     rd = None
@@ -84,13 +93,13 @@ def pruefe_rechnung(projekt, f):
                              ("entspricht", "gleich", "gilt als", "ist das leistungsdatum"))
     if rd and not rechn_als_leistung:
         kandidaten = [k for k in kandidaten if not (k[0] == rd and k[1] == rd)]
-    if rd and not rechn_als_leistung and not f.get("leistungsdatum_text") and start == rd and ende == rd:
-        start = ende = None
     if kandidaten:
         k_start = min(k[0] for k in kandidaten)
         k_ende = max(k[1] for k in kandidaten)
         start = min(start or k_start, k_start)
         ende = max(ende or k_ende, k_ende)
+    if rd and not rechn_als_leistung and not f.get("leistungsdatum_text") and start == rd and ende == rd:
+        start = ende = None
     # Unsicher nur wenn gar kein Leistungsdatum gefunden; Widerspruch landet in der Anmerkung.
     unsicher = start is None or ende is None
     betrag, netto, mwst = pruefung.betraege_plausibel(
