@@ -59,11 +59,15 @@ def _migriere(path=None):
             c.execute("ALTER TABLE projekt ADD COLUMN partner TEXT")
         if "berater" not in p_spalten:
             c.execute("ALTER TABLE projekt ADD COLUMN berater TEXT")
+        if "archiviert" not in p_spalten:
+            c.execute("ALTER TABLE projekt ADD COLUMN archiviert INTEGER NOT NULL DEFAULT 0")
+        if "nettobetrag" not in spalten:
+            c.execute("ALTER TABLE rechnung ADD COLUMN nettobetrag REAL")
 
 RECHNUNG_FELDER = [
     "seitenanzahl", "rechnungsnummer", "rechnungsdatum", "leistungsdatum_text",
     "leistungs_start", "leistungs_ende", "leistungstage_gesamt",
-    "leistungstage_vor_stichtag", "gesamtbetrag", "betrag_insolvenzforderung",
+    "leistungstage_vor_stichtag", "gesamtbetrag", "nettobetrag", "betrag_insolvenzforderung",
     "betrag_zahhlbar", "ampel", "ki_anmerkung",
 ]
 
@@ -111,7 +115,7 @@ def get_projekt(pid, path=None):
 
 def update_projekt(pid, felder, path=None):
     sets, args = [], []
-    for k in ("name", "datum_antragsstellung", "datum_eroeffnung", "partner", "berater"):
+    for k in ("name", "datum_antragsstellung", "datum_eroeffnung", "partner", "berater", "archiviert"):
         if k in felder:
             sets.append(f"{k}=?")
             args.append(felder[k])

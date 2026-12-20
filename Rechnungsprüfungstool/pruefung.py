@@ -31,9 +31,14 @@ def parse_leistungszeitraum(text, rechnungsdatum=None, heute=None):
         return None
     t = text.strip().lower()
 
-    m = re.search(rf"{DATUM}\s*[-–—]\s*{DATUM}", t)
+    m = re.search(rf"{DATUM}\s*(?:bis|[-–—])\s*{DATUM}", t)
     if m:
         return _d(m.group(1), m.group(2), m.group(3)), _d(m.group(4), m.group(5), m.group(6))
+
+    # "01.10.-31.10.2026" / "01.10. bis 31.10.2026" (Jahr nur am Ende)
+    m = re.search(rf"(\d{{1,2}})\.(\d{{1,2}})\.?\s*(?:bis|[-–—])\s*(\d{{1,2}})\.(\d{{1,2}})\.(\d{{4}})", t)
+    if m:
+        return _d(m.group(1), m.group(2), m.group(5)), _d(m.group(3), m.group(4), m.group(5))
 
     m = re.search(rf"({MONATE_KEYS})\s+(\d{{4}})", t)
     if m:

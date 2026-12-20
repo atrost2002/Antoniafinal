@@ -44,6 +44,8 @@ Gib NUR ein JSON-Array zurueck, ein Objekt pro Seite, in Seitenreihenfolge:
     "leistungs_start": "JJJJ-MM-TT" oder null,
     "leistungs_ende": "JJJJ-MM-TT" oder null,
     "gesamtbetrag": Zahl oder null,
+    "nettobetrag": Zahl oder null,
+    "mwst": Zahl oder null,
     "abgegrenzter_betrag": Zahl oder null,
     "leistungsdaten_kandidaten": ["JJJJ-MM-TT (wo gefunden)", "..."],
     "widerspruch": "konkrete Beschreibung, wenn Anhang von der Rechnung abweicht" oder null,
@@ -159,7 +161,7 @@ def extract_file(path, vision_fn=None, client=None):
             akt["seiten_ende"] = i + 1
         f = akt["felder"]
         for k in ("rechnungsnummer", "rechnungsdatum", "leistungsdatum_text",
-                  "leistungs_start", "leistungs_ende", "gesamtbetrag", "abgegrenzter_betrag"):
+                  "leistungs_start", "leistungs_ende", "gesamtbetrag", "nettobetrag", "mwst", "abgegrenzter_betrag"):
             if daten.get(k) is not None and f.get(k) is None:
                 f[k] = daten[k]
         if daten.get("widerspruch"):
@@ -182,7 +184,7 @@ def extract_file(path, vision_fn=None, client=None):
             "seiten": f"{g['seiten_start']}-{g['seiten_ende']}" if g['seiten_start'] != g['seiten_ende'] else str(g['seiten_start']),
             "seitenanzahl": gesamt,
             **{k: f.get(k) for k in ("rechnungsnummer", "rechnungsdatum", "leistungsdatum_text",
-                                    "leistungs_start", "leistungs_ende", "gesamtbetrag",
+                                    "leistungs_start", "leistungs_ende", "gesamtbetrag", "nettobetrag", "mwst",
                                     "abgegrenzter_betrag")},
             "widerspruch": g["widerspruch"],
             "unsicher": g["unsicher"],

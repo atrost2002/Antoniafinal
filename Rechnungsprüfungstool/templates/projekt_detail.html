@@ -4,7 +4,12 @@
 <p class="meta">Stichtag (Beschluss vorläufiges Verfahren): {{ projekt.datum_antragsstellung }} ·
    Stichtag (Beschluss eröffnetes Verfahren): {{ projekt.datum_eroeffnung or "–" }}<br>
    Partner: <strong>{{ projekt.partner or "–" }}</strong> · Berater: <strong>{{ projekt.berater or "–" }}</strong>
-   · <a href="/projekt/{{ projekt.id }}/edit">Projekt bearbeiten</a></p>
+   · <a href="/projekt/{{ projekt.id }}/edit">Projekt bearbeiten</a>
+   · {% if projekt.archiviert %}
+       <form method="post" action="/projekt/{{ projekt.id }}/aktivieren" style="display:inline"><button class="btn" type="submit">wieder aktivieren</button></form>
+     {% else %}
+       <form method="post" action="/projekt/{{ projekt.id }}/archivieren" style="display:inline"><button class="btn btn-no" type="submit">archivieren</button></form>
+     {% endif %}</p>
 
 <h2>Zahlläufe</h2>
 {% if zahllaeufe %}

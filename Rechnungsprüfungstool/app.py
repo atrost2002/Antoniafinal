@@ -91,6 +91,7 @@ def pruefe_rechnung(projekt, f):
         "leistungstage_gesamt": ab["n_gesamt"],
         "leistungstage_vor_stichtag": ab["n_pre"],
         "gesamtbetrag": betrag,
+        "nettobetrag": f.get("nettobetrag"),
         "betrag_insolvenzforderung": ab["betrag_insolvenzforderung"],
         "betrag_zahhlbar": ab["betrag_zahhlbar"],
         "ampel": farbe,
@@ -100,8 +101,10 @@ def pruefe_rechnung(projekt, f):
 
 @app.get("/", response_class=HTMLResponse)
 def projektliste(request: Request, q: str = "", datum: str = "", partner: str = "", berater: str = "",
-                auth=Depends(check_auth)):
+                archiviert: str = "", auth=Depends(check_auth)):
     projekte = db.list_projekte()
+    if not archiviert:
+        projekte = [p for p in projekte if not p.get("archiviert")]
     if q:
         projekte = [p for p in projekte if q.lower() in (p["name"] or "").lower()]
     if datum:
@@ -118,7 +121,19 @@ def projektliste(request: Request, q: str = "", datum: str = "", partner: str = 
             })
     return templates.TemplateResponse(request, "projekte.html", {
         "request": request, "projekte": projekte, "q": q, "datum": datum,
-        "partner": partner, "berater": berater})
+        "partner": partner, "berater": berater, "archiviert": archiviert})
+
+
+@app.post("/projekt/{pid}/archivieren")
+def projekt_archivieren(pid: int, auth=Depends(check_auth)):
+    db.update_projekt(pid, {"archiviert": 1})
+    return RedirectResponse("/", status_code=303)
+
+
+@app.post("/projekt/{pid}/aktivieren")
+def projekt_aktivieren(pid: int, auth=Depends(check_auth)):
+    db.update_projekt(pid, {"archiviert": 0})
+    return RedirectResponse("/", status_code=303)
 
 
 @app.post("/projekte")
@@ -424,7 +439,7 @@ def _zahllauf_summen(recs):
     return {
         "anzahl": len(recs),
         "brutto": s("gesamtbetrag"),
-        "netto": s("betrag_zahhlbar"),
+        "netto": round(sum(r.get("nettobetrag") or r.get("gesamtbetrag") or 0 for r in recs), 2),
         "rot": s("gesamtbetrag", lambda r: r.get("ampel") == "rot"),
         "gelb": s("gesamtbetrag", lambda r: r.get("ampel") == "gelb"),
         "gruen": s("gesamtbetrag", lambda r: r.get("ampel") == "gruen"),

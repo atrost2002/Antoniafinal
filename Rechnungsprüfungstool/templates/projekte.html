@@ -7,6 +7,7 @@
   <label style="margin:0">Datum <input type="date" name="datum" value="{{ datum }}"></label>
   <label style="margin:0">Partner <input name="partner" value="{{ partner }}" placeholder="Partner…"></label>
   <label style="margin:0">Berater <input name="berater" value="{{ berater }}" placeholder="Berater…"></label>
+  <label style="margin:0"><input type="checkbox" name="archiviert" value="1" {% if archiviert %}checked{% endif %}> archivierte anzeigen</label>
   <button type="submit">Filtern</button>
   <a class="btn" href="/">Zurücksetzen</a>
 </form>
@@ -14,8 +15,8 @@
 {% if projekte %}
 <div class="karten karten-gross">
   {% for p in projekte %}
-  <a class="karte karte-gross" href="/projekt/{{ p.id }}">
-    <h3>{{ p.name }}</h3>
+  <a class="karte karte-gross {% if p.archiviert %}karte-archiviert{% endif %}" href="/projekt/{{ p.id }}">
+    <h3>{{ p.name }} {% if p.archiviert %}<span class="badge">archiviert</span>{% endif %}</h3>
     <p class="meta">Stichtag (Beschluss vorläufiges Verfahren): <strong>{{ p.datum_antragsstellung }}</strong><br>
        Stichtag (Beschluss eröffnetes Verfahren): <strong>{{ p.datum_eroeffnung or "–" }}</strong></p>
     <p class="meta">Partner: <strong>{{ p.partner or "–" }}</strong> · Berater: <strong>{{ p.berater or "–" }}</strong></p>
@@ -49,4 +50,8 @@
   <label>Berater (führt die Zahlläufe durch) <input name="berater" required placeholder="Name Berater"></label>
   <button type="submit">Anlegen &amp; öffnen</button>
 </form>
+
+{% if archiviert %}
+<h2>Archivierte Projekte</h2>
+{% endif %}
 {% endblock %}

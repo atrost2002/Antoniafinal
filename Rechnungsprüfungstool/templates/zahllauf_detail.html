@@ -27,11 +27,11 @@
   {% endfor %}
 </table>
 <div class="legende">
-  <strong>Legende:</strong>
-  <span class="ampel ampel-rot">rot</span> Insolvenzforderung — Leistungsdatum vor Stichtag (ggf. taggenaue Abgrenzung), darf nicht gezahlt werden
-  · <span class="ampel ampel-gelb">gelb</span> Prüffall — nicht eindeutig zuordenbar
-  · <span class="ampel ampel-gruen">grün</span> eindeutig laufendes Verfahren (ab Stichtag bis heute)
-  · <span class="ampel ampel-in_verarbeitung">in Verarbeitung</span> KI liest die Datei gerade
+  <h3 style="margin:0 0 8px">Legende (Ampel)</h3>
+  <p style="margin:3px 0"><span class="ampel ampel-rot">rot</span> Insolvenzforderung — Leistungsdatum vor Stichtag (ggf. taggenaue Abgrenzung), darf nicht gezahlt werden</p>
+  <p style="margin:3px 0"><span class="ampel ampel-gelb">gelb</span> Prüffall — nicht eindeutig zuordenbar / Widerspruch / Duplikat</p>
+  <p style="margin:3px 0"><span class="ampel ampel-gruen">grün</span> eindeutig laufendes Verfahren — Leistungsdatum im Zeitraum ab Stichtag bis heute</p>
+  <p style="margin:3px 0"><span class="ampel ampel-in_verarbeitung">in Verarbeitung</span> KI liest die Datei gerade</p>
 </div>
 <p>
   <a class="btn" href="/zahllauf/{{ zahllauf.id }}/dateien">Dateien durchklicken &amp; prüfen</a>
