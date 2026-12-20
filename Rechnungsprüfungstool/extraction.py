@@ -63,6 +63,7 @@ Gib NUR ein JSON-Array zurueck, ein Objekt pro Seite, in Seitenreihenfolge:
     Zahlenformat: reine Zahl mit Punkt als Dezimaltrennzeichen, KEINE Tausenderpunkte, KEIN Euro-Zeichen (z. B. 894.39, nicht '894,39 EUR').
     "abgegrenzter_betrag": Zahl oder null,
     "leistungspositionen": [ {"datum": "JJJJ-MM-TT" oder null, "betrag": Zahl oder null, "text": "kurze Beschreibung"} ] — ALLE einzelnen Leistungs-/Rechnungspositionen, die ein eigenes Datum UND einen eigenen Betrag haben, z. B. "08.10. Leistung A 1.000,00 EUR" -> {"datum": "2026-10-08", "betrag": 1000.0, "text": "Leistung A"}. Nur Positionen mit Betrag aufnehmen. Leere Liste [], wenn keine einzelnen Positionen mit Datum+Betrag ausgewiesen sind. Positionen OHNE Datum nur aufnehmen, wenn sie einen Betrag haben (datum: null).
+    WICHTIG ZUSAMMENSCHLUSS: Steht auf Seite 1 nur ein Zeitraum (z. B. "Oktober 2026" / "Leistungszeitraum 01.10.-31.10.2026"), aber auf Folgeseiten, Lieferscheinen oder Anhängen werden einzelne Leistungen mit konkretem Datum UND Betrag genannt (z. B. "03.10. Leistung X 500,00 EUR", "30.10. Leistung Y 300,00 EUR") — dann erfasse ALLE diese Positionen in "leistungspositionen" (datum + betrag). Die Abgrenzung erfolgt dann positionsgenau pro Datum. Ordne Leistungen aus Anhängen/Lieferscheinen logisch dem Zeitraum der Rechnung zu.
     "leistungsdaten_kandidaten": ["JJJJ-MM-TT (wo gefunden)", "..."],
     "widerspruch": "konkrete Beschreibung, wenn Anhang von der Rechnung abweicht" oder null,
     "unsicher": true/false,

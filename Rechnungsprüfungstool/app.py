@@ -76,11 +76,25 @@ def pruefe_rechnung(projekt, f):
     # ALLE gefundenen Datumsangaben auswerten: aus Kandidaten-Liste UND aus
     # Anmerkung/Widerspruch (Folgeseiten, Lieferscheine, Stempel) — kontextbewusst,
     # Bestelldaten ohne Lieferbezug zaehlen nicht. min/max ueber alle.
+    # Kandidaten segmentweise; Segmente MIT Betrag sind Positionen -> nicht ins
+    # Gesamtintervall mergen (positionsgenaue Abgrenzung übernimmt die)
+    betrag_seg = _re.compile(r"\d[\d.]*,\d{2}\s*(€|EUR|eur)", _re.I)
+
+    def _kandidaten_aus(text):
+        out = []
+        for seg in pruefung.segmente(text):
+            if pruefung.ist_bestellkontext(seg):
+                continue
+            if betrag_seg.search(seg):
+                continue
+            out.extend(pruefung.alle_daten_in_text(seg))
+        return out
+
     kandidaten = []
     for k in (f.get("leistungsdaten_kandidaten") or []):
-        kandidaten.extend(pruefung.leistungsdaten_aus_text(str(k)))
+        kandidaten.extend(_kandidaten_aus(str(k)))
     for t in (f.get("anmerkung") or "", f.get("widerspruch") or "", f.get("leistungsdatum_text") or ""):
-        kandidaten.extend(pruefung.leistungsdaten_aus_text(t))
+        kandidaten.extend(_kandidaten_aus(t))
     # Rechnungsdatum ist nur Leistungsdatum bei explizitem Hinweis im Text
     # ("Lieferdatum entspricht Rechnungsdatum" o.ä.) — sonst verwerfen.
     rd = None

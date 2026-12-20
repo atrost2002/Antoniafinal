@@ -302,3 +302,24 @@ def test_gutschrift_nur_im_gleichen_zeitraum_verrechnet():
             {"gesamtbetrag": 200.0, "ist_gutschrift": 1, "ampel": "gruen", "status": "freigegeben", "nettobetrag": None, "mwst": None}]
     s = appmod._zahllauf_summen(recs)
     assert s["frei_brutto"] == 800.0
+
+
+def test_zeitraum_auf_seite1_plus_positionen_später_positionsgenau():
+    import app as appmod
+    projekt = {"datum_antragsstellung": "2026-10-09", "datum_eroeffnung": None}
+    # Seite 1: nur "Oktober 2026"; später im Dokument (Anhang) explizite Daten+Beträge
+    f = {"leistungsdatum_text": "Oktober 2026",
+         "leistungs_start": "2026-10-01", "leistungs_ende": "2026-10-31",
+         "gesamtbetrag": 800.0,
+         "leistungspositionen": [
+             {"datum": "2026-10-03", "betrag": 500.0, "text": "Leistung 03.10."},
+             {"datum": "2026-10-30", "betrag": 300.0, "text": "Leistung 30.10."},
+         ],
+         # Kandidat aus dem Anhang mit Betrag darf das Intervall NICHT verkürzen:
+         "leistungsdaten_kandidaten": ["03.10.2026 (Leistung X, 500,00 EUR)", "30.10.2026 (Leistung Y, 300,00 EUR)"],
+         "anmerkung": "Positionen aus Anhang"}
+    erg = appmod.pruefe_rechnung(projekt, f)
+    assert erg["leistungs_start"] == "2026-10-01" and erg["leistungs_ende"] == "2026-10-31"
+    assert erg["betrag_insolvenzforderung"] == 500.0   # 03.10. vor Stichtag
+    assert erg["betrag_zahhlbar"] == 300.0             # 30.10. ab Stichtag
+    assert erg["ampel"] == "rot"
