@@ -210,12 +210,13 @@ def abgrenzung_positionen(positionen, gesamtbetrag, stichtag_, start=None, ende=
         s = p.get("start") or p.get("datum")
         e = p.get("ende") or p.get("datum")
         if s and e and s != e:
-            # Position MIT EIGENEM ZEITRAUM -> pro-rata innerhalb der Position (Tage)
+            # Position MIT EIGENEM ZEITRAUM -> pro-rata innerhalb der Position (Tage),
+            # zaehlt aber als EINE Position (nicht als x Tage)
             ab = abgrenzung(b, s, e, stichtag_)
             ins += ab["betrag_insolvenzforderung"]
             zahl += ab["betrag_zahhlbar"]
-            n_pre += ab["n_pre"]
-            n_gesamt += ab["n_gesamt"]
+            n_pre += 1 if ab["n_pre"] > 0 else 0
+            n_gesamt += 1
         elif s and s < stichtag_:
             # Position mit Einzeldatum vor Stichtag -> als Ganzes Insolvenzforderung
             ins += b
@@ -245,19 +246,21 @@ def abgrenzung_positionen(positionen, gesamtbetrag, stichtag_, start=None, ende=
             zahl += b
             n_gesamt += 1
     rest = round((gesamtbetrag or 0.0) - pos_sum, 2)
+    rest_pre = 0
     # Pro-rata auf Tage NUR bei echtem Zeitraum (start != ende: von-bis, Monat, Jahr).
     # Bei nur expliziten Einzeldaten (start == ende) wird NICHT auf Tage runtergerechnet.
+    # Rest-Tage werden NICHT zu n_gesamt/n_pre (Positionen) addiert — getrennt ausweisen.
     if rest > 0.005 and start and ende and start != ende:
         ab = abgrenzung(rest, start, ende, stichtag_)
         ins += ab["betrag_insolvenzforderung"]
         zahl += ab["betrag_zahhlbar"]
-        n_gesamt += ab["n_gesamt"]
-        n_pre += ab["n_pre"]
+        rest_pre = ab["n_pre"]
     else:
         zahl += rest
     return {"n_gesamt": n_gesamt, "n_pre": n_pre, "n_im_zeitraum": n_gesamt - n_pre,
             "betrag_insolvenzforderung": round(ins, 2), "betrag_zahhlbar": round(zahl, 2),
-            "positionen": True}
+            "positionen": True,
+            "rest_tage_pre": rest_pre, "rest_tage_gesamt": (tage_inkl(start, ende) if (start and ende and start != ende and rest > 0.005) else 0)}
 
 
 def ampel(start, ende, stichtag_, heute, unsicher=False):
@@ -398,6 +401,9 @@ def anmerkung(farbe, hinweis, stichtag_, start=None, ende=None, ab=None):
                 basis = (f"{ab['n_pre']} von {ab['n_gesamt']} Positionen vor Stichtag {de_date(stichtag_)} "
                          f"-> {de_eur(ab['betrag_insolvenzforderung'])} Insolvenzforderung, "
                          f"{de_eur(ab['betrag_zahhlbar'])} zahlbar (positionsgenau)")
+                if ab.get("rest_tage_gesamt"):
+                    basis += (f"; Restbetrag pro-rata ueber {ab['rest_tage_pre']}/{ab['rest_tage_gesamt']} Tage "
+                              f"des Zeitraums {de_date(start)} bis {de_date(ende)}")
             else:
                 basis = (f"Leistungszeitraum {de_date(start)} bis {de_date(ende)}: {ab['n_pre']} von {ab['n_gesamt']} Tagen "
                          f"vor Stichtag {de_date(stichtag_)} -> {de_eur(ab['betrag_insolvenzforderung'])} "

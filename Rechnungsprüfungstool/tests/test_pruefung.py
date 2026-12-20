@@ -241,3 +241,22 @@ def test_position_ohne_datum_erbt_gesamtzeitraum():
     ab = abgrenzung_positionen(pos, 810.0, st, _date(2026, 10, 1), _date(2026, 10, 31))
     assert ab["betrag_insolvenzforderung"] == 500.0 + 80.0   # 580.00
     assert ab["betrag_zahhlbar"] == 230.0                     # Rest der Pos2
+
+
+def test_anzahl_positionen_nicht_mit_resttagen_vermischen():
+    from pruefung import parse_positionen, abgrenzung_positionen
+    st = _date(2026, 10, 9)
+    pos = parse_positionen([
+        {"datum": "2026-10-03", "betrag": 500.0, "text": "A"},
+        {"datum": "2026-10-30", "betrag": 300.0, "text": "B"},
+    ])
+    # Gesamt 1000 -> Rest 200 pro-rata ueber Oktober (31 Tage): Rest-Tage duerfen
+    # NICHT in n_gesamt/n_pre (Positionen) einfliessen
+    ab = abgrenzung_positionen(pos, 1000.0, st, _date(2026, 10, 1), _date(2026, 10, 31))
+    assert ab["n_gesamt"] == 2 and ab["n_pre"] == 1          # 2 Positionen, 1 davor
+    assert ab["rest_tage_gesamt"] == 31 and ab["rest_tage_pre"] == 8
+    # Position mit eigenes Zeitraeriaum zaehlt als EINE Position
+    pos2 = parse_positionen([{"start": "2026-10-01", "ende": "2026-10-31", "betrag": 310.0, "text": "ZR"}])
+    ab2 = abgrenzung_positionen(pos2, 310.0, st, _date(2026, 10, 1), _date(2026, 10, 31))
+    assert ab2["n_gesamt"] == 1 and ab2["n_pre"] == 1
+    assert ab2["betrag_insolvenzforderung"] == 80.0
