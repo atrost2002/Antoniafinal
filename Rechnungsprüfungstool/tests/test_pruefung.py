@@ -230,17 +230,37 @@ def test_verladen_ist_keine_leistung():
     assert res == [(_date(2026, 10, 20), _date(2026, 10, 20))]
 
 
-def test_position_ohne_datum_erbt_gesamtzeitraum():
+def test_position_ohne_datum_wird_mit_gesamtzeitraum_zusammengefasst():
     from pruefung import parse_positionen, abgrenzung_positionen
     st = _date(2026, 10, 9)
-    # Pos1: 03.10. 500 € (ganz vor Stichtag); Pos2: ohne Datum, 310 € -> erbt Oktober -> pro-rata 8/31 = 80 €
+    # Pos1: 03.10. 500 € (eigenes Datum -> einzeln, ganz Insolvenzforderung)
+    # Pos2: ohne Datum, 310 € -> landet im Rest, EINMALIG pro-rata ueber Oktober (8/31 = 80 €)
     pos = parse_positionen([
         {"datum": "2026-10-03", "betrag": 500.0, "text": "A"},
         {"betrag": 310.0, "text": "B (kein Datum)"},
     ])
     ab = abgrenzung_positionen(pos, 810.0, st, _date(2026, 10, 1), _date(2026, 10, 31))
     assert ab["betrag_insolvenzforderung"] == 500.0 + 80.0   # 580.00
-    assert ab["betrag_zahhlbar"] == 230.0                     # Rest der Pos2
+    assert ab["betrag_zahhlbar"] == 230.0
+    assert ab["n_gesamt"] == 1 and ab["n_pre"] == 1           # nur Pos1 zaehlt als Position
+    assert ab["rest_tage_pre"] == 8 and ab["rest_tage_gesamt"] == 31
+
+
+def test_testrechnung10_szenario_positionen_ohne_datum_nur_zeitraum():
+    # Testrechnung_10: uebergeordneter Zeitraum 20.09.-15.11.2026, Positionen ohne Datum
+    from pruefung import parse_positionen, abgrenzung_positionen
+    st = _date(2026, 10, 9)
+    pos = parse_positionen([
+        {"betrag": 8500.0, "text": "Montagearbeiten"},
+        {"betrag": 1500.0, "text": "Materialverbrauch"},
+    ])
+    ab = abgrenzung_positionen(pos, 11900.0, st, _date(2026, 9, 20), _date(2026, 11, 15))
+    # keine datum-Position -> kompletter Betrag pro-rata ueber 57 Tage, 19 vor Stichtag
+    assert ab["positionen"] is False
+    assert ab["n_gesamt"] == 0
+    assert ab["rest_tage_gesamt"] == 57 and ab["rest_tage_pre"] == 19
+    assert ab["betrag_insolvenzforderung"] == round(11900.0 * 19 / 57, 2)
+    assert ab["betrag_zahhlbar"] == round(11900.0 - ab["betrag_insolvenzforderung"], 2)
 
 
 def test_anzahl_positionen_nicht_mit_resttagen_vermischen():

@@ -230,11 +230,15 @@ def abgrenzung_positionen(positionen, gesamtbetrag, stichtag_, start=None, ende=
     (vor Stichtag = Insolvenzforderung, ab Stichtag = zahlbar); Position mit EIGENEM
     ZEITRAUM (start != ende) wird pro-rata aufgeteilt. Restbetrag ohne Position wird nur
     bei echtem Gesamtzeitraum (start != ende) taggenau abgegrenzt, sonst zahlbar."""
-    pos_sum = sum(p["betrag"] or 0.0 for p in positionen)
+    # Nur Positionen MIT eigenem Datum/Zeitraum werden einzeln behandelt.
+    # Positionen OHNE Datum landen im Rest und werden mit dem Gesamtzeitraum
+    # zusammengefasst (einmalig pro-rata) — siehe Testrechnung_10.
+    pos_mit_datum = [p for p in positionen if p.get("start") or p.get("datum")]
+    pos_sum = sum(p["betrag"] or 0.0 for p in pos_mit_datum)
     ins = zahl = 0.0
     n_pre = 0
     n_gesamt = 0
-    for p in positionen:
+    for p in pos_mit_datum:
         b = p["betrag"] or 0.0
         s = p.get("start") or p.get("datum")
         e = p.get("ende") or p.get("datum")
@@ -251,27 +255,8 @@ def abgrenzung_positionen(positionen, gesamtbetrag, stichtag_, start=None, ende=
             ins += b
             n_pre += 1
             n_gesamt += 1
-        elif s:
-            # Einzeldatum ab Stichtag -> als Ganzes zahlbar
-            zahl += b
-            n_gesamt += 1
-        elif start and ende and start != ende:
-            # Position OHNE eigenes Datum/Zeitraum erbt den Gesamtzeitraum -> pro-rata (Tage)
-            ab = abgrenzung(b, start, ende, stichtag_)
-            ins += ab["betrag_insolvenzforderung"]
-            zahl += ab["betrag_zahhlbar"]
-            n_pre += ab["n_pre"]
-            n_gesamt += ab["n_gesamt"]
-        elif start and ende:
-            # erbt Einzeldatum des Dokuments -> als Ganzes zugeordnet
-            if start < stichtag_:
-                ins += b
-                n_pre += 1
-            else:
-                zahl += b
-            n_gesamt += 1
         else:
-            # gar kein Datum bekannt -> zahlbar
+            # Einzeldatum ab Stichtag -> als Ganzes zahlbar
             zahl += b
             n_gesamt += 1
     rest = round((gesamtbetrag or 0.0) - pos_sum, 2)
@@ -288,7 +273,7 @@ def abgrenzung_positionen(positionen, gesamtbetrag, stichtag_, start=None, ende=
         zahl += rest
     return {"n_gesamt": n_gesamt, "n_pre": n_pre, "n_im_zeitraum": n_gesamt - n_pre,
             "betrag_insolvenzforderung": round(ins, 2), "betrag_zahhlbar": round(zahl, 2),
-            "positionen": True,
+            "positionen": bool(pos_mit_datum),
             "rest_tage_pre": rest_pre, "rest_tage_gesamt": (tage_inkl(start, ende) if (start and ende and start != ende and rest > 0.005) else 0)}
 
 
