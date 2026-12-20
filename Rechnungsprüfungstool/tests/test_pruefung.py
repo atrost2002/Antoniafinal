@@ -292,3 +292,27 @@ def test_verladung_ignoriert_entladung_zaehlt_pro_datum():
     assert res2 == [(_date(2026, 10, 9), _date(2026, 10, 9))]
     # nur Verladung -> kein Leistungsdatum
     assert leistungsdaten_aus_text("Verladung 08.10.2026") == []
+
+
+def test_gesamt_vor_stichtag_ist_komplette_insolvenzforderung():
+    st = _date(2026, 10, 9)
+    # kompletter Zeitraum vor Stichtag -> gesamter Betrag Insolvenzforderung, zahlbar 0
+    ab = abgrenzung(1000.0, _date(2026, 10, 1), _date(2026, 10, 8), st)
+    assert ab["n_pre"] == ab["n_gesamt"] == 8
+    assert ab["betrag_insolvenzforderung"] == 1000.0 and ab["betrag_zahhlbar"] == 0.0
+    assert ampel(_date(2026, 10, 1), _date(2026, 10, 8), st, _date(2026, 12, 20)) == "rot"
+    # Einzeldatum vor Stichtag
+    ab2 = abgrenzung(500.0, _date(2026, 10, 8), _date(2026, 10, 8), st)
+    assert ab2["betrag_insolvenzforderung"] == 500.0 and ab2["betrag_zahhlbar"] == 0.0
+
+
+def test_positionen_gesamt_vor_stichtag_komplett_insolvenz():
+    from pruefung import parse_positionen, abgrenzung_positionen
+    st = _date(2026, 10, 9)
+    pos = parse_positionen([
+        {"datum": "2026-10-03", "betrag": 500.0, "text": "A"},
+        {"datum": "2026-10-08", "betrag": 300.0, "text": "B"},
+    ])
+    ab = abgrenzung_positionen(pos, 800.0, st, _date(2026, 10, 1), _date(2026, 10, 8))
+    assert ab["betrag_insolvenzforderung"] == 800.0 and ab["betrag_zahhlbar"] == 0.0
+    assert ab["n_pre"] == 2 and ab["n_gesamt"] == 2

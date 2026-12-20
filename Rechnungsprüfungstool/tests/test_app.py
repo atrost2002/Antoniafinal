@@ -413,3 +413,12 @@ def test_anmerkung_zeigt_tage_nicht_0_0():
     assert erg["leistungstage_gesamt"] == 57 and erg["leistungstage_vor_stichtag"] == 19, erg
     assert "19 von 57" in erg["ki_anmerkung"], erg["ki_anmerkung"]
     assert "0 von 0" not in erg["ki_anmerkung"]
+
+
+def test_pruefe_rechnung_gesamt_vor_stichtag_voll_insolvenz():
+    import app as appmod
+    projekt = {"datum_antragsstellung": "2026-10-09", "datum_eroeffnung": None}
+    f = {"leistungsdatum_text": "01.10.2026 - 08.10.2026", "gesamtbetrag": 1000.0, "anmerkung": ""}
+    erg = appmod.pruefe_rechnung(projekt, f)
+    assert erg["ampel"] == "rot"
+    assert erg["betrag_insolvenzforderung"] == 1000.0 and erg["betrag_zahhlbar"] == 0.0
