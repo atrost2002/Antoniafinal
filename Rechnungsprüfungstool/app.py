@@ -338,7 +338,7 @@ def markiere_pdf(src, dst, r):
     Rechnungsnummer/Rechnungsdatum/Beträge zusätzlich blau."""
     import pymupdf
     farbe = AMPEL_FARBE.get(r.get("ampel") or "gelb", AMPEL_FARBE["gelb"])
-    blau = (0.1, 0.3, 0.9)
+    blau = (0.35, 0.6, 1.0)  # helles Blau, gut lesbar
     suchbegriffe = set()
     for key in ("leistungsdatum_text", "rechnungsdatum", "leistungs_start", "leistungs_ende"):
         v = r.get(key)
