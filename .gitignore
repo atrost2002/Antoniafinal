@@ -17,3 +17,4 @@ __pycache__/
 Rechnungsprüfungstool/live.db
 Rechnungsprüfungstool/rechnungspruefung.db
 Rechnungsprüfungstool/uploads/
+Rechnungsprüfungstool/*.db*
