@@ -82,6 +82,8 @@ def pruefe_rechnung(projekt, f):
               "betrag_insolvenzforderung": None, "betrag_zahhlbar": None}
     farbe = pruefung.ampel(start, ende, st, heute, unsicher)
     hinweis = f.get("anmerkung") or ""
+    if start is None:
+        hinweis = "Kein Leistungsdatum im Dokument gefunden — Prüffall. " + hinweis
     text = (f.get("leistungsdatum_text") or "").lower()
     aus_anhang = start is not None and (
         not f.get("leistungsdatum_text")
@@ -350,17 +352,30 @@ def markiere_pdf(src, dst, r):
                     "Wareneingang", "gem. Lieferschein", "lt. Lieferschein", "Lieferschein"):
         suchbegriffe.add(begriff)
     doc = pymupdf.open(src)
+    gesamt_annot = 0
     for page in doc:
         text = page.get_text()
         # alle Datumsangaben + Monatsangaben + Zeiträume -> Ampel-Farbe
         treffer = [m.group(0) for m in DATUM_RE.finditer(text)]
         treffer += [m.group(0) for m in MONAT_RE.finditer(text)]
         treffer += sorted(suchbegriffe, key=len, reverse=True)
+        page_annot = 0
         for begriff in treffer:
             for rect in page.search_for(begriff):
                 annot = page.add_highlight_annot(rect)
                 annot.set_colors(stroke=farbe)
                 annot.update()
+                page_annot += 1
+        gesamt_annot += page_annot
+    # Fallback: Leistungsdatum erkannt, aber kein Text im PDF matchbar (z. B. Scan)
+    # -> farbige Notiz oben auf Seite 1, damit IMMER eine Markierung sichtbar ist
+    if gesamt_annot == 0 and (r.get("leistungs_start") or r.get("leistungsdatum_text")):
+        page = doc[0]
+        label = f"Ampel {r.get('ampel')}: Leistungsdatum {r.get('leistungs_start') or r.get('leistungsdatum_text')}"
+        annot = page.add_freetext_annot(pymupdf.Rect(40, 30, 550, 55), label,
+                                        fontsize=11, text_color=farbe,
+                                        border_color=farbe)
+        annot.update()
     doc.save(dst, garbage=3, deflate=True)
     doc.close()
 
