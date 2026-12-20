@@ -151,6 +151,63 @@ def abgrenzung(gesamtbetrag, start, ende, stichtag_):
     }
 
 
+def parse_positionen(raw):
+    """KI-leistungspositionen -> Liste [{datum, betrag, text}] (nur mit Betrag oder Datum)."""
+    import json as _json
+    if not raw:
+        return []
+    if isinstance(raw, str):
+        try:
+            raw = _json.loads(raw)
+        except Exception:
+            return []
+    out = []
+    for p in raw:
+        if not isinstance(p, dict):
+            continue
+        betrag = parse_betrag(p.get("betrag"))
+        datum = None
+        if p.get("datum"):
+            try:
+                datum = date.fromisoformat(str(p["datum"])[:10])
+            except ValueError:
+                datum = None
+        if betrag is not None or datum is not None:
+            out.append({"datum": datum, "betrag": betrag,
+                        "text": p.get("text") or p.get("beschreibung") or ""})
+    return out
+
+
+def abgrenzung_positionen(positionen, gesamtbetrag, stichtag_, start=None, ende=None):
+    """Positionsgenaue Abgrenzung: jede Position mit Datum wird ihrem Datum zugeordnet
+    (vor Stichtag = Insolvenzforderung, ab Stichtag = zahlbar). Positionen ohne Datum
+    und der Restbetrag ohne Position werden über den Gesamtzeitraum taggenau abgegrenzt
+    (falls bekannt), sonst zahlbar."""
+    pos_sum = sum(p["betrag"] or 0.0 for p in positionen)
+    ins = zahl = 0.0
+    n_pre = 0
+    for p in positionen:
+        b = p["betrag"] or 0.0
+        if p["datum"] and p["datum"] < stichtag_:
+            ins += b
+            n_pre += 1
+        else:
+            zahl += b  # ab Stichtag oder ohne Datum -> zahlbar
+    rest = round((gesamtbetrag or 0.0) - pos_sum, 2)
+    n_gesamt = len(positionen)
+    if rest > 0.005 and start and ende:
+        ab = abgrenzung(rest, start, ende, stichtag_)
+        ins += ab["betrag_insolvenzforderung"]
+        zahl += ab["betrag_zahhlbar"]
+        n_gesamt += ab["n_gesamt"]
+        n_pre += ab["n_pre"]
+    else:
+        zahl += rest
+    return {"n_gesamt": n_gesamt, "n_pre": n_pre, "n_im_zeitraum": n_gesamt - n_pre,
+            "betrag_insolvenzforderung": round(ins, 2), "betrag_zahhlbar": round(zahl, 2),
+            "positionen": True}
+
+
 def ampel(start, ende, stichtag_, heute, unsicher=False):
     """rot: nicht im Insolvenz-Zeitraum (vor Stichtag / gemischt). gelb: unsicher.
     gruen: eindeutig im aktuellen Verfahrenszeitraum [Stichtag, heute]."""
@@ -264,9 +321,14 @@ def anmerkung(farbe, hinweis, stichtag_, start=None, ende=None, ab=None):
     h = (hinweis or "").strip()
     if farbe == "rot":
         if ab and ab.get("n_pre"):
-            basis = (f"Leistungszeitraum {de_date(start)} bis {de_date(ende)}: {ab['n_pre']} von {ab['n_gesamt']} Tagen "
-                     f"vor Stichtag {de_date(stichtag_)} -> {de_eur(ab['betrag_insolvenzforderung'])} "
-                     f"Insolvenzforderung, {de_eur(ab['betrag_zahhlbar'])} zahlbar")
+            if ab.get("positionen"):
+                basis = (f"{ab['n_pre']} von {ab['n_gesamt']} Positionen vor Stichtag {de_date(stichtag_)} "
+                         f"-> {de_eur(ab['betrag_insolvenzforderung'])} Insolvenzforderung, "
+                         f"{de_eur(ab['betrag_zahhlbar'])} zahlbar (positionsgenau)")
+            else:
+                basis = (f"Leistungszeitraum {de_date(start)} bis {de_date(ende)}: {ab['n_pre']} von {ab['n_gesamt']} Tagen "
+                         f"vor Stichtag {de_date(stichtag_)} -> {de_eur(ab['betrag_insolvenzforderung'])} "
+                         f"Insolvenzforderung, {de_eur(ab['betrag_zahhlbar'])} zahlbar")
         else:
             basis = f"Leistungsdatum vor Stichtag {de_date(stichtag_)} -> Insolvenzforderung, nicht zahlen"
     elif farbe == "gelb":

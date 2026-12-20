@@ -56,6 +56,16 @@ def _korrektur_text(r):
 def _begruendung(r, projekt):
     """Warum (nicht) freigegeben / warum Insolvenzforderung."""
     stichtag = de_date(projekt.get("datum_eroeffnung") or projekt.get("datum_antragsstellung"))
+    if r.get("positionen_json"):
+        try:
+            pos = json.loads(r["positionen_json"])
+        except Exception:
+            pos = []
+        if pos:
+            pre = [p for p in pos if p.get("datum") and str(p["datum"]) < str(projekt.get("datum_eroeffnung") or projekt.get("datum_antragsstellung"))]
+            return (f"positionsgenau abgegrenzt: {len(pre)} von {len(pos)} Positionen mit Datum vor Stichtag {stichtag} "
+                    f"-> {de_eur(r.get('betrag_insolvenzforderung'))} Insolvenzforderung, "
+                    f"{de_eur(r.get('betrag_zahhlbar'))} zahlbar")
     if r.get("ampel") == "rot":
         n_pre, n_ges = r.get("leistungstage_vor_stichtag"), r.get("leistungstage_gesamt")
         if n_pre and n_ges:

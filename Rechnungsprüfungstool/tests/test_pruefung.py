@@ -168,3 +168,21 @@ def test_stichtag_selbst_ist_freigegeben_nur_davor_insolvenz():
     assert ab2["betrag_insolvenzforderung"] == 800.0 and ab2["betrag_zahhlbar"] == 2300.0
     # Leistung nur VOR dem Stichtag: komplett rot
     assert ampel(_date(2026, 10, 1), _date(2026, 10, 8), _date(2026, 10, 9), _date(2026, 12, 20)) == "rot"
+
+
+def test_abgrenzung_positionen_genau():
+    from pruefung import parse_positionen, abgrenzung_positionen
+    pos = parse_positionen([
+        {"datum": "2026-10-08", "betrag": 1000.0, "text": "Leistung A"},
+        {"datum": "2026-10-10", "betrag": 500.0, "text": "Leistung B"},
+    ])
+    ab = abgrenzung_positionen(pos, 1500.0, _date(2026, 10, 9))
+    assert ab["betrag_insolvenzforderung"] == 1000.0   # 08.10. vor Stichtag
+    assert ab["betrag_zahhlbar"] == 500.0               # 10.10. ab Stichtag
+    assert ab["n_pre"] == 1 and ab["n_gesamt"] == 2 and ab.get("positionen")
+    # Restbetrag ohne Position + Gesamtzeitraum -> pro-rata auf den Rest
+    pos2 = parse_positionen([{"datum": "2026-10-08", "betrag": 100.0, "text": "A"}])
+    ab2 = abgrenzung_positionen(pos2, 3100.0, _date(2026, 10, 9), _date(2026, 10, 1), _date(2026, 10, 31))
+    # 100 vor Stichtag + Rest 3000 pro-rata: 3000*8/31 = 774.19 + 100 = 874.19
+    assert ab2["betrag_insolvenzforderung"] == round(100 + 3000 * 8 / 31, 2) == 874.19
+    assert ab2["betrag_zahhlbar"] == round(3100.0 - ab2["betrag_insolvenzforderung"], 2)

@@ -258,3 +258,23 @@ def test_zahllauf_abschliessen_und_export_am():
     resp = client.get(f"/zahllauf/{zid}/export.xlsx", auth=AUTH)
     assert resp.status_code == 200
     assert db.get_zahllauf(zid)["export_am"]
+
+
+def test_positionen_abgrenzung_in_pruefe_rechnung():
+    import app as appmod
+    projekt = {"datum_antragsstellung": "2026-10-09", "datum_eroeffnung": None}
+    f = {"leistungsdatum_text": None, "gesamtbetrag": 1500.0,
+         "leistungspositionen": [
+             {"datum": "2026-10-08", "betrag": 1000.0, "text": "Leistung A"},
+             {"datum": "2026-10-10", "betrag": 500.0, "text": "Leistung B"},
+         ],
+         "anmerkung": ""}
+    erg = appmod.pruefe_rechnung(projekt, f)
+    assert erg["betrag_insolvenzforderung"] == 1000.0
+    assert erg["betrag_zahhlbar"] == 500.0
+    assert erg["ampel"] == "rot"  # gemischt -> rot mit positionsgenauer Abgrenzung
+    assert erg["positionen_json"]
+    # nur Positionen nach Stichtag -> gruen
+    f2 = {"gesamtbetrag": 500.0, "leistungspositionen": [{"datum": "2026-10-10", "betrag": 500.0, "text": "B"}], "anmerkung": ""}
+    erg2 = appmod.pruefe_rechnung(projekt, f2)
+    assert erg2["ampel"] == "gruen" and erg2["betrag_insolvenzforderung"] == 0.0

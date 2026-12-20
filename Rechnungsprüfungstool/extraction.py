@@ -60,6 +60,7 @@ Gib NUR ein JSON-Array zurueck, ein Objekt pro Seite, in Seitenreihenfolge:
     WICHTIG BETRAege: Lies NUR Beträge aus dem Summen-/Totalbereich der Rechnung. NIE Rechnungsnummern, Kundennummern, Postleitzahlen, Telefonnummern, Faxnummern, Jahreszahlen, Datumsangaben oder Seitenzahlen als Betrag verwenden. Wenn nettobetrag oder mwst nicht ausgewiesen sind: null. Wenn du dir bei einem Betrag nicht sicher bist: null (nie raten).
     Zahlenformat: reine Zahl mit Punkt als Dezimaltrennzeichen, KEINE Tausenderpunkte, KEIN Euro-Zeichen (z. B. 894.39, nicht '894,39 EUR').
     "abgegrenzter_betrag": Zahl oder null,
+    "leistungspositionen": [ {"datum": "JJJJ-MM-TT" oder null, "betrag": Zahl oder null, "text": "kurze Beschreibung"} ] — ALLE einzelnen Leistungs-/Rechnungspositionen, die ein eigenes Datum UND einen eigenen Betrag haben, z. B. "08.10. Leistung A 1.000,00 EUR" -> {"datum": "2026-10-08", "betrag": 1000.0, "text": "Leistung A"}. Nur Positionen mit Betrag aufnehmen. Leere Liste [], wenn keine einzelnen Positionen mit Datum+Betrag ausgewiesen sind. Positionen OHNE Datum nur aufnehmen, wenn sie einen Betrag haben (datum: null).
     "leistungsdaten_kandidaten": ["JJJJ-MM-TT (wo gefunden)", "..."],
     "widerspruch": "konkrete Beschreibung, wenn Anhang von der Rechnung abweicht" oder null,
     "unsicher": true/false,
@@ -187,6 +188,9 @@ def extract_file(path, vision_fn=None, client=None):
                   "leistungsdaten_kandidaten"):
             if daten.get(k) is not None and f.get(k) is None:
                 f[k] = daten[k]
+        if isinstance(daten.get("leistungspositionen"), list):
+            f.setdefault("leistungspositionen", [])
+            f["leistungspositionen"].extend(daten["leistungspositionen"])
         if daten.get("widerspruch"):
             akt["widerspruch"] = daten["widerspruch"]
             akt["unsicher"] = True
@@ -208,7 +212,7 @@ def extract_file(path, vision_fn=None, client=None):
             "seitenanzahl": gesamt,
             **{k: f.get(k) for k in ("rechnungsnummer", "rechnungsdatum", "leistungsdatum_text",
                                     "leistungs_start", "leistungs_ende", "gesamtbetrag", "nettobetrag", "mwst",
-                                    "abgegrenzter_betrag")},
+                                    "abgegrenzter_betrag", "leistungspositionen")},
             "widerspruch": g["widerspruch"],
             "unsicher": g["unsicher"],
             "anmerkung": anm,

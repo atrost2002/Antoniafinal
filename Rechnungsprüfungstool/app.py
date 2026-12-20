@@ -1,4 +1,5 @@
 """Rechnungsprüfungstool — FastAPI-App (lokal + Codespaces-Port, Basic Auth)."""
+import json
 import os
 import secrets
 import shutil
@@ -107,12 +108,26 @@ def pruefe_rechnung(projekt, f):
         pruefung.parse_betrag(f.get("nettobetrag")),
         pruefung.parse_betrag(f.get("mwst")))
     betrag = betrag or 0.0
-    if start and ende:
+    # Positionen mit Datum+Betrag -> positionsgenaue Abgrenzung (nicht pro-rata!)
+    positionen = pruefung.parse_positionen(f.get("leistungspositionen"))
+    if positionen:
+        ab = pruefung.abgrenzung_positionen(positionen, betrag, st, start, ende)
+        pos_datum = [p for p in positionen if p.get("datum")]
+        if pos_datum:
+            pre = any(p["datum"] < st for p in pos_datum)
+            if (start and ende and start < st) or pre:
+                farbe = "rot"
+            else:
+                farbe = "gruen"
+        else:
+            farbe = pruefung.ampel(start, ende, st, heute, unsicher)
+    elif start and ende:
         ab = pruefung.abgrenzung(betrag, start, ende, st)
+        farbe = pruefung.ampel(start, ende, st, heute, unsicher)
     else:
         ab = {"n_gesamt": None, "n_pre": None, "n_im_zeitraum": None,
               "betrag_insolvenzforderung": None, "betrag_zahhlbar": None}
-    farbe = pruefung.ampel(start, ende, st, heute, unsicher)
+        farbe = pruefung.ampel(start, ende, st, heute, unsicher)
     hinweis = f.get("anmerkung") or ""
     if start is None:
         hinweis = "Kein Leistungsdatum im Dokument gefunden — Prüffall. " + hinweis
@@ -126,8 +141,10 @@ def pruefe_rechnung(projekt, f):
     if f.get("widerspruch"):
         hinweis = (hinweis + " " if hinweis else "") + f"Widerspruch: {f['widerspruch']}"
     hinweis = hinweis[:200]
-    anm = pruefung.anmerkung(farbe, hinweis, st, start=start, ende=ende, ab=ab if start and ende else None)
+    anm = pruefung.anmerkung(farbe, hinweis, st, start=start, ende=ende,
+                             ab=ab if (start and ende) or positionen else None)
     return {
+        "positionen_json": json.dumps(positionen, ensure_ascii=False, default=str) if positionen else None,
         "seitenanzahl": f.get("seitenanzahl"),
         "rechnungsnummer": f.get("rechnungsnummer"),
         "rechnungsdatum": f.get("rechnungsdatum"),
