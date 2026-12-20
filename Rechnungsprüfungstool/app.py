@@ -373,8 +373,7 @@ def markiere_pdf(src, dst, r):
         page = doc[0]
         label = f"Ampel {r.get('ampel')}: Leistungsdatum {r.get('leistungs_start') or r.get('leistungsdatum_text')}"
         annot = page.add_freetext_annot(pymupdf.Rect(40, 30, 550, 55), label,
-                                        fontsize=11, text_color=farbe,
-                                        border_color=farbe)
+                                        fontsize=11, text_color=farbe)
         annot.update()
     doc.save(dst, garbage=3, deflate=True)
     doc.close()
