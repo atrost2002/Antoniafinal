@@ -219,3 +219,25 @@ def test_position_mit_eigenem_zeitraum_pro_rata_und_einzeldatum_ganz():
     assert ab["betrag_insolvenzforderung"] == 500.0 + 80.0      # 580.00
     assert ab["betrag_zahhlbar"] == 300.0 + 230.0               # 530.00
     assert ab["betrag_insolvenzforderung"] == 580.0 and ab["betrag_zahhlbar"] == 530.0
+
+
+def test_verladen_ist_keine_leistung():
+    from pruefung import leistungsdaten_aus_text, ist_kein_leistungskontext
+    assert ist_kein_leistungskontext("Verladen am 05.10.2026")
+    assert ist_kein_leistungskontext("Anlieferung 05.10.2026, Transport inkl.")
+    assert not ist_kein_leistungskontext("Wareneingang 20.10.2026")
+    res = leistungsdaten_aus_text("Verladen 05.10.2026; Wareneingang 20.10.2026")
+    assert res == [(_date(2026, 10, 20), _date(2026, 10, 20))]
+
+
+def test_position_ohne_datum_erbt_gesamtzeitraum():
+    from pruefung import parse_positionen, abgrenzung_positionen
+    st = _date(2026, 10, 9)
+    # Pos1: 03.10. 500 € (ganz vor Stichtag); Pos2: ohne Datum, 310 € -> erbt Oktober -> pro-rata 8/31 = 80 €
+    pos = parse_positionen([
+        {"datum": "2026-10-03", "betrag": 500.0, "text": "A"},
+        {"betrag": 310.0, "text": "B (kein Datum)"},
+    ])
+    ab = abgrenzung_positionen(pos, 810.0, st, _date(2026, 10, 1), _date(2026, 10, 31))
+    assert ab["betrag_insolvenzforderung"] == 500.0 + 80.0   # 580.00
+    assert ab["betrag_zahhlbar"] == 230.0                     # Rest der Pos2

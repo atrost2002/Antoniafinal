@@ -97,6 +97,14 @@ def alle_daten_in_text(text):
 
 BESTELL_RE = re.compile(r"bestell|auftragsdatum|datum der bestellung|bestellt am", re.I)
 LIEFER_RE = re.compile(r"liefer|leistung|wareneingang|lieferschein|stichtag|rechnungsdatum.*(entspricht|gleich)", re.I)
+# Verlade/Anlieferung/Bereitstellung ist KEINE erbrachte Leistung — nur Wareneingang/Verbrauch/Montage zählt
+NICHT_LEISTUNG_RE = re.compile(r"anlieferung|verladen|bereitstellung|abholung|transport", re.I)
+Echte_LEISTUNG_RE = re.compile(r"wareneingang|eingang|verbrauch|montage|installation|leistung erbracht|erbracht", re.I)
+
+
+def ist_kein_leistungskontext(seg):
+    """Segment beschreibt nur Anlieferung/Verladen/Transport (keine Leistung)."""
+    return bool(NICHT_LEISTUNG_RE.search(seg)) and not Echte_LEISTUNG_RE.search(seg)
 
 
 def segmente(text):
@@ -118,7 +126,7 @@ def leistungsdaten_aus_text(text):
     """
     out = []
     for seg in segmente(text):
-        if ist_bestellkontext(seg):
+        if ist_bestellkontext(seg) or ist_kein_leistungskontext(seg):
             continue
         out.extend(alle_daten_in_text(seg))
     seen, res = set(), []
@@ -213,8 +221,27 @@ def abgrenzung_positionen(positionen, gesamtbetrag, stichtag_, start=None, ende=
             ins += b
             n_pre += 1
             n_gesamt += 1
+        elif s:
+            # Einzeldatum ab Stichtag -> als Ganzes zahlbar
+            zahl += b
+            n_gesamt += 1
+        elif start and ende and start != ende:
+            # Position OHNE eigenes Datum/Zeitraum erbt den Gesamtzeitraum -> pro-rata (Tage)
+            ab = abgrenzung(b, start, ende, stichtag_)
+            ins += ab["betrag_insolvenzforderung"]
+            zahl += ab["betrag_zahhlbar"]
+            n_pre += ab["n_pre"]
+            n_gesamt += ab["n_gesamt"]
+        elif start and ende:
+            # erbt Einzeldatum des Dokuments -> als Ganzes zugeordnet
+            if start < stichtag_:
+                ins += b
+                n_pre += 1
+            else:
+                zahl += b
+            n_gesamt += 1
         else:
-            # ab Stichtag oder ohne Datum -> als Ganzes zahlbar
+            # gar kein Datum bekannt -> zahlbar
             zahl += b
             n_gesamt += 1
     rest = round((gesamtbetrag or 0.0) - pos_sum, 2)

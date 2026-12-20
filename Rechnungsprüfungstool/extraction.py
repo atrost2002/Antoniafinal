@@ -26,6 +26,13 @@ lassen, wenn kein echtes Leistungsdatum gefunden wurde.
 WICHTIG: Bestelldatum / Auftragsdatum / Datum der Bestellung ist KEIN Leistungsdatum und
 KEIN Lieferdatum — niemals als leistungs_start/leistungs_ende verwenden. Nur ein echtes
 Lieferdatum / Lieferscheindatum / Wareneingang zählt.
+WICHTIG: "Verladen" / "Anlieferung" / "Bereitstellung" / "Transport" ist KEINE erbrachte
+Leistung (nur Anlieferung) — niemals als Leistungsdatum verwenden. Erst Wareneingang /
+Verbrauch / Montage / "Leistung erbracht" zählt als Leistung.
+WICHTIG ANZAHLUNG: dokument_typ "anzahlung" bei Anzahlungen/Vorauszahlungen. Anzahlungen gelten
+wie Gutschriften: Verrechnung nur innerhalb desselben Zeitraums.
+WICHTIG POSITIONEN: Hat eine Position KEIN eigenes Datum/Zeitraum, erbt sie logisch den Zeitraum
+der Rechnung bzw. der Bezugsposition (datum/start/ende null lassen — Zuordnung erfolgt serverseitig).
 Beispiel: "Bestellung 02.10.2026; Lieferung 18.10.2026" -> leistungs_start/leistungs_ende
 = 18.10.2026 (die Lieferung), NIEMALS 02.10.2026. In "leistungsdaten_kandidaten" jedes Datum
 mit Quelle labeln, z. B. "02.10.2026 (Bestelldatum - kein Leistungsdatum)" und
@@ -48,7 +55,7 @@ Gib NUR ein JSON-Array zurueck, ein Objekt pro Seite, in Seitenreihenfolge:
 [
   {
     "seite": 1,
-    "dokument_typ": "rechnung" | "gutschrift" | "mahnung" | "sonstiges",
+    "dokument_typ": "rechnung" | "gutschrift" | "anzahlung" | "mahnung" | "sonstiges",
     "gutschrift_bezug": "Rechnungsnummer/Zeitraum, auf den sich die Gutschrift bezieht" oder null,
     "neue_rechnung_beginnt": true/false,
     "rechnungsnummer": "..." oder null,

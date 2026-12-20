@@ -352,3 +352,13 @@ def test_abschliessen_redirect_auf_projektuebersicht():
     # Landingpage zeigt Badge abgeschlossen
     html = client.get("/", auth=AUTH).text
     assert "abgeschlossen" in html
+
+
+def test_anzahlung_wie_gutschrift_nur_im_zeitraum():
+    import app as appmod
+    projekt = {"datum_antragsstellung": "2026-10-09", "datum_eroeffnung": None}
+    f = {"dokument_typ": "anzahlung", "leistungsdatum_text": "05.10.2026", "gesamtbetrag": 200.0, "anmerkung": ""}
+    erg = appmod.pruefe_rechnung(projekt, f)
+    assert erg["ist_gutschrift"] == 1 and erg["ampel"] == "rot"
+    assert erg["betrag_insolvenzforderung"] == -200.0
+    assert "Anzahlung" in erg["ki_anmerkung"]

@@ -59,7 +59,7 @@ def pruefe_rechnung(projekt, f):
     # ("Bestellung 02.10.2026; Lieferung 18.10.2026" -> nur Lieferung zaehlt)
     leis = []
     for seg in pruefung.segmente(f.get("leistungsdatum_text")):
-        if pruefung.ist_bestellkontext(seg):
+        if pruefung.ist_bestellkontext(seg) or pruefung.ist_kein_leistungskontext(seg):
             continue
         p = pruefung.parse_leistungszeitraum(seg, f.get("rechnungsdatum"), heute)
         if p:
@@ -87,7 +87,7 @@ def pruefe_rechnung(projekt, f):
     def _kandidaten_aus(text):
         out = []
         for seg in pruefung.segmente(text):
-            if pruefung.ist_bestellkontext(seg):
+            if pruefung.ist_bestellkontext(seg) or pruefung.ist_kein_leistungskontext(seg):
                 continue
             if betrag_seg.search(seg):
                 continue
@@ -127,7 +127,8 @@ def pruefe_rechnung(projekt, f):
         pruefung.parse_betrag(f.get("mwst")))
     betrag = betrag or 0.0
     # Positionen mit Datum+Betrag -> positionsgenaue Abgrenzung (nicht pro-rata!)
-    ist_gutschrift = 1 if str(f.get("dokument_typ") or "").lower() == "gutschrift" else 0
+    _typ = str(f.get("dokument_typ") or "").lower()
+    ist_gutschrift = 1 if _typ in ("gutschrift", "anzahlung", "vorauszahlung") else 0
     if positionen:
         ab = pruefung.abgrenzung_positionen(positionen, betrag, st, start, ende)
         pos_datum = [p for p in positionen if p.get("datum")]
@@ -164,7 +165,8 @@ def pruefe_rechnung(projekt, f):
         hinweis = (hinweis + " " if hinweis else "") + f"Widerspruch: {f['widerspruch']}"
     hinweis = hinweis[:200]
     if ist_gutschrift:
-        hinweis = ("Gutschrift — Verrechnung nur mit Belegen desselben Zeitraums: Anteil vor Stichtag "
+        art = "Anzahlung" if _typ in ("anzahlung", "vorauszahlung") else "Gutschrift"
+        hinweis = (f"{art} — Verrechnung nur mit Belegen desselben Zeitraums: Anteil vor Stichtag "
                    "mindert nur Insolvenzforderungen, Anteil ab Stichtag nur zahlbare Beträge. " + hinweis).strip()
     anm = pruefung.anmerkung(farbe, hinweis, st, start=start, ende=ende,
                              ab=ab if (start and ende) or positionen else None)
