@@ -127,3 +127,52 @@ def test_projekt_filter():
     assert "Insolvenz Müller GmbH" in r.text
     r = client.get("/?datum=2026-10-09", auth=AUTH)
     assert "Insolvenz Müller GmbH" in r.text
+
+
+def test_rechnungsdatum_nur_mit_entspricht_hinweis():
+    import app as appmod
+    projekt = {"datum_antragsstellung": "2026-10-09", "datum_eroeffnung": None}
+    # ohne Hinweis: rechnungsdatum == leistungs_start -> NICHT übernommen (gelb)
+    f = {"rechnungsdatum": "2026-10-05", "leistungs_start": "2026-10-05",
+         "leistungs_ende": "2026-10-05", "gesamtbetrag": 100.0, "anmerkung": ""}
+    erg = appmod.pruefe_rechnung(projekt, f)
+    assert erg["leistungs_start"] is None and erg["ampel"] == "gelb"
+    # mit explizitem Hinweis: rechnungsdatum zählt als leistungsdatum
+    f2 = dict(f, anmerkung="Lieferdatum entspricht Rechnungsdatum")
+    erg2 = appmod.pruefe_rechnung(projekt, f2)
+    assert erg2["leistungs_start"] == "2026-10-05"
+
+
+def test_merge_rects_ueberlappung():
+    import pymupdf
+    import app as appmod
+    r1 = pymupdf.Rect(10, 10, 100, 20)
+    r2 = pymupdf.Rect(90, 10, 200, 20)   # überlappt r1
+    r3 = pymupdf.Rect(300, 10, 400, 20)  # separat
+    r4 = pymupdf.Rect(10, 10, 100, 20)   # identisch mit r1 (Duplikat)
+    out = appmod._merge_rects([r1, r2, r3, r4])
+    assert len(out) == 2
+    assert any(abs(r.x1 - 200) < 0.1 for r in out)  # union r1|r2
+
+
+def test_markiere_pdf_markiert_nur_leistungsdaten(tmp_path):
+    import pymupdf
+    import app as appmod
+    p = tmp_path / "t.pdf"
+    doc = pymupdf.open()
+    page = doc.new_page()
+    page.insert_text((50, 50), "Leistungszeitraum: 01.10.2026-31.10.2026 (zahlbar bis 30.11.2026)")
+    page.insert_text((50, 80), "Rechnungsdatum: 05.11.2026")
+    doc.save(str(p)); doc.close()
+    r = {"ampel": "rot", "leistungs_start": "2026-10-01", "leistungs_ende": "2026-10-31",
+         "leistungsdatum_text": "01.10.2026-31.10.2026", "rechnungsdatum": "2026-11-05"}
+    out = bytes(appmod.markiere_pdf(str(p), r))
+    doc2 = pymupdf.open(stream=out, filetype="pdf")
+    n = sum(1 for pg in doc2 for _ in (pg.annots() or []))
+    doc2.close()
+    assert n >= 1
+    # Originaldatei bleibt unberührt (keine Markierung gespeichert)
+    doc3 = pymupdf.open(str(p))
+    n_orig = sum(1 for pg in doc3 for _ in (pg.annots() or []))
+    doc3.close()
+    assert n_orig == 0

@@ -127,3 +127,29 @@ def test_netto_eff():
     assert netto_eff({"nettobetrag": None, "gesamtbetrag": 100.0, "mwst": 19.0}) == 81.0
     assert netto_eff({"nettobetrag": None, "gesamtbetrag": 100.0, "mwst": None}) == 100.0
     assert netto_eff({"nettobetrag": None, "gesamtbetrag": None, "mwst": None}) == 0
+
+
+from datetime import date as _date
+from pruefung import de_date, de_eur
+
+
+def test_de_date_de_eur():
+    assert de_date("2026-10-09") == "09.10.2026"
+    assert de_date(None) == "–"
+    assert de_date(_date(2026, 10, 9)) == "09.10.2026"
+    assert de_eur(44259.62) == "44.259,62 €"
+    assert de_eur(894.39) == "894,39 €"
+    assert de_eur(0) == "0,00 €"
+    assert de_eur(None) == "0,00 €"
+    assert de_eur(1000000) == "1.000.000,00 €"
+
+
+def test_abgrenzung_ganzjaehriger_zeitraum():
+    # 01.01.2026-31.12.2026, Stichtag 09.10.2026 -> taggenau abgrenzen
+    ab = abgrenzung(1000.0, _date(2026, 1, 1), _date(2026, 12, 31), _date(2026, 10, 9))
+    assert ab["n_gesamt"] == 365
+    assert ab["n_pre"] == 281  # 01.01.-08.10.2026
+    assert ab["betrag_insolvenzforderung"] == round(1000.0 * 281 / 365, 2)
+    assert ab["betrag_zahhlbar"] == round(1000.0 - ab["betrag_insolvenzforderung"], 2)
+    # gemischter Zeitraum -> rot (mit Abgrenzungsvorschlag)
+    assert ampel(_date(2026, 1, 1), _date(2026, 12, 31), _date(2026, 10, 9), _date(2026, 12, 31)) == "rot"

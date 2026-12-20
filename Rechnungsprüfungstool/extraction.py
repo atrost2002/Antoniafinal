@@ -16,9 +16,16 @@ EXTRAKTION_PROMPT = """Du bist Experte fuer Rechnungspruefung im Insolvenzrecht.
 Analysiere ALLE {n} angehängten Seiten (Rechnung inkl. Anhänge wie Lieferscheine,
 Mails, Stempel und handschriftliche Notizen). Seite 1 bis {n}.
 
-Suche pro Seite zuerst nach dem Leistungsdatum/-zeitraum (auch Lieferdatum,
-Zeitpunkt etc. - meist dasselbe). Steht "Lieferdatum entspricht Rechnungsdatum",
-ist das Rechnungsdatum das Leistungsdatum.
+Suche pro Seite zuerst nach dem Leistungsdatum/-zeitraum (Lieferdatum, Lieferscheindatum,
+Wareneingang-Stempel, handschriftliche Daten, Zeitpunkt etc.).
+WICHTIG: Das RECHNUNGSDATUM ist NUR dann ein Leistungsdatum, wenn auf der Rechnung
+ausdruecklich ein Zusatz steht wie "Lieferdatum entspricht Rechnungsdatum", "Leistungsdatum
+= Rechnungsdatum", "Rechnungsdatum gilt als Leistungsdatum" o.ä. Ohne diesen expliziten
+Zusatz: rechnungsdatum nur als rechnungsdatum melden, leistungs_start/leistungs_ende auf null
+lassen, wenn kein echtes Leistungsdatum gefunden wurde.
+WICHTIG: Bestelldatum / Auftragsdatum / Datum der Bestellung ist KEIN Leistungsdatum und
+KEIN Lieferdatum — niemals als leistungs_start/leistungs_ende verwenden. Nur ein echtes
+Lieferdatum / Lieferscheindatum / Wareneingang zählt.
 WICHTIG: Handschriftliche Vermerke oder Stempel (z. B. Wareneingang) auf
 Lieferscheinen/Anhängen sind Leistungsdaten fuer die betreffende Ware. Steht auf
 der Rechnung "gem. Lieferschein" / "lt. Lieferschein", ist das Datum bzw. der Stempel

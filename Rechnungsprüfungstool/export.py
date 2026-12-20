@@ -7,7 +7,7 @@ from openpyxl import Workbook
 from openpyxl.styles import Font, PatternFill
 from openpyxl.utils import get_column_letter
 
-from pruefung import netto_eff
+from pruefung import netto_eff, de_date, de_eur
 
 SPALTEN = [
     "Rechnungsnummer", "Rechnungsdatum", "Leistungsdatum (Originaltext)",
@@ -55,12 +55,12 @@ def _korrektur_text(r):
 
 def _begruendung(r, projekt):
     """Warum (nicht) freigegeben / warum Insolvenzforderung."""
-    stichtag = projekt.get("datum_eroeffnung") or projekt.get("datum_antragsstellung") or "?"
+    stichtag = de_date(projekt.get("datum_eroeffnung") or projekt.get("datum_antragsstellung"))
     if r.get("ampel") == "rot":
         n_pre, n_ges = r.get("leistungstage_vor_stichtag"), r.get("leistungstage_gesamt")
         if n_pre and n_ges:
             return (f"{n_pre} von {n_ges} Leistungstagen ({r.get('leistungs_start')} bis {r.get('leistungs_ende')}) "
-                    f"liegen vor Stichtag {stichtag} -> {r.get('betrag_insolvenzforderung')} EUR Insolvenzforderung, nicht zahlen")
+                    f"liegen vor Stichtag {stichtag} -> {de_eur(r.get('betrag_insolvenzforderung'))} Insolvenzforderung, nicht zahlen")
         return f"Leistungsdatum vor Stichtag {stichtag} -> Insolvenzforderung, nicht zahlen"
     if r.get("ampel") == "gelb":
         return f"Prüffall / nicht eindeutig zuordenbar. {r.get('ki_anmerkung') or ''}".strip()
@@ -71,9 +71,9 @@ def _detailblatt(wb, titel, rechnungen, projekt, zahllauf):
     ws = wb.create_sheet(titel[:31])
     ws.append(["Projekt", projekt.get("name", "")])
     ws.append(["Zahllauf", zahllauf.get("name", "")])
-    ws.append(["Antragsstellung", projekt.get("datum_antragsstellung", "")])
-    ws.append(["Eröffnung", projekt.get("datum_eroeffnung") or "-"])
-    ws.append(["Export erstellt am", date.today().isoformat()])
+    ws.append(["Antragsstellung", de_date(projekt.get("datum_antragsstellung"))])
+    ws.append(["Eröffnung", de_date(projekt.get("datum_eroeffnung")) if projekt.get("datum_eroeffnung") else "-"])
+    ws.append(["Export erstellt am", de_date(date.today().isoformat())])
     ws.append([])
     ws.append(SPALTEN)
     for c in ws[ws.max_row]:
@@ -90,13 +90,13 @@ def _detailblatt(wb, titel, rechnungen, projekt, zahllauf):
             c.fill = PatternFill(start_color=AMPEL_FARBEN[farbe], end_color=AMPEL_FARBEN[farbe], fill_type="solid")
         for r in gruppe:
             ws.append([
-                r.get("rechnungsnummer"), r.get("rechnungsdatum"),
-                r.get("leistungsdatum_text"), r.get("leistungs_start"), r.get("leistungs_ende"),
+                r.get("rechnungsnummer"), de_date(r.get("rechnungsdatum")),
+                r.get("leistungsdatum_text"), de_date(r.get("leistungs_start")), de_date(r.get("leistungs_ende")),
                 r.get("leistungstage_gesamt"), r.get("leistungstage_vor_stichtag"),
                 r.get("gesamtbetrag"), netto_eff(r), r.get("mwst"),
                 r.get("betrag_insolvenzforderung"), r.get("betrag_zahhlbar"),
                 r.get("ampel") or farbe, r.get("ki_anmerkung"), _begruendung(r, projekt),
-                r.get("status"), _korrektur_text(r), r.get("dateiname"), r.get("upload_am"),
+                r.get("status"), _korrektur_text(r), r.get("dateiname"), de_date(r.get("upload_am")),
             ])
             row = ws[ws.max_row]
             hell = PatternFill(start_color=AMPEL_FARBEN_HELL[farbe], end_color=AMPEL_FARBEN_HELL[farbe], fill_type="solid")
@@ -158,8 +158,8 @@ def export_zahllauf_xlsx(rechnungen, projekt, zahllauf, out_path):
     ws4 = wb.create_sheet("Abzugrenzen")
     ws4.append(["Projekt", projekt.get("name", "")])
     ws4.append(["Zahllauf", zahllauf.get("name", "")])
-    ws4.append(["Stichtag", projekt.get("datum_eroeffnung") or projekt.get("datum_antragsstellung", "")])
-    ws4.append(["Export erstellt am", date.today().isoformat()])
+    ws4.append(["Stichtag", de_date(projekt.get("datum_eroeffnung") or projekt.get("datum_antragsstellung"))])
+    ws4.append(["Export erstellt am", de_date(date.today().isoformat())])
     ws4.append([])
     ws4.append(ABGRENZEN_SPALTEN)
     for c in ws4[ws4.max_row]:
@@ -167,7 +167,7 @@ def export_zahllauf_xlsx(rechnungen, projekt, zahllauf, out_path):
     for r in abzugrenzen:
         ws4.append([
             r.get("rechnungsnummer"), r.get("dateiname"), r.get("leistungsdatum_text"),
-            r.get("leistungs_start"), r.get("leistungs_ende"),
+            de_date(r.get("leistungs_start")), de_date(r.get("leistungs_ende")),
             r.get("leistungstage_gesamt"), r.get("leistungstage_vor_stichtag"),
             r.get("gesamtbetrag"), netto_eff(r), r.get("mwst"),
             r.get("betrag_insolvenzforderung"), r.get("betrag_zahhlbar"),

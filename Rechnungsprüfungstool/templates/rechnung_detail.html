@@ -24,8 +24,8 @@
     </select></label>
   <label>KI-Anmerkung <textarea name="ki_anmerkung" rows="3">{{ r.ki_anmerkung or '' }}</textarea></label>
   <p>Abgrenzung: {{ r.leistungstage_vor_stichtag or 0 }} von {{ r.leistungstage_gesamt or 0 }} Tagen vor Stichtag ·
-     Insolvenzforderung: {{ "%.2f"|format(r.betrag_insolvenzforderung or 0) }} € ·
-     zahlbar: {{ "%.2f"|format(r.betrag_zahhlbar or 0) }} €</p>
+     Insolvenzforderung: {{ (r.betrag_insolvenzforderung or 0)|de_eur }} ·
+     zahlbar: {{ (r.betrag_zahhlbar or 0)|de_eur }}</p>
   <button type="submit">Speichern</button>
 </form>
 

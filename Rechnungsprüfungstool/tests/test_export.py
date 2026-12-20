@@ -72,7 +72,7 @@ def test_abzugrenzen_blatt(tmp_path):
     r1 = next(row for row in alle if row[0] == "R-1001")
     assert r1[ABGRENZEN_SPALTEN.index("Betrag Insolvenzforderung")] == 800.0
     warum = r1[ABGRENZEN_SPALTEN.index("Warum Insolvenzforderung")]
-    assert "8 von 31" in warum and "2026-10-09" in warum
+    assert "8 von 31" in warum and "09.10.2026" in warum
     assert any(str(row[0]) == "Summe" for row in alle)
 
 

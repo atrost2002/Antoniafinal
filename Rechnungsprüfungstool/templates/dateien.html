@@ -14,9 +14,9 @@
 <div class="fortschritt">
   <strong>{{ fortschritt.freigegeben }} von {{ fortschritt.gesamt }} Belegen freigegeben</strong>
   <div class="balken"><div class="balken-füllung" style="width: {{ (100 * fortschritt.freigegeben / fortschritt.gesamt) if fortschritt.gesamt else 0 }}%"></div></div>
-  <span class="meta">Gesamt: {{ "%.2f"|format(fortschritt.summe_gesamt) }} € ·
-    freigegeben: {{ "%.2f"|format(fortschritt.summe_freigegeben) }} € ·
-    nicht freigegeben: {{ "%.2f"|format(fortschritt.summe_nicht_freigegeben) }} €</span>
+  <span class="meta">Gesamt: {{ (fortschritt.summe_gesamt)|de_eur }} ·
+    freigegeben: {{ (fortschritt.summe_freigegeben)|de_eur }} ·
+    nicht freigegeben: {{ (fortschritt.summe_nicht_freigegeben)|de_eur }}</span>
 </div>
 
 <div class="filter-leiste">
@@ -60,7 +60,7 @@
       </form>
       {% if r.betrag_insolvenzforderung and r.betrag_insolvenzforderung > 0 and r.gesamtbetrag and r.betrag_insolvenzforderung < r.gesamtbetrag %}
       <form method="post" action="/rechnung/{{ r.id }}/abzugrenzen" style="display:inline">
-        <button class="btn btn-abgrenzung" type="submit">Abzugrenzen (Vorschlag: {{ "%.2f"|format(r.betrag_insolvenzforderung) }} €)</button>
+        <button class="btn btn-abgrenzung" type="submit">Abzugrenzen (Vorschlag: {{ (r.betrag_insolvenzforderung)|de_eur }})</button>
       </form>
       {% endif %}
       <form method="post" action="/rechnung/{{ r.id }}/nicht_freigeben" style="display:inline">
@@ -71,13 +71,13 @@
     {% endif %}
     <table class="detail-tabelle">
       <tr><th>Rechnungsnummer</th><td>{{ r.rechnungsnummer or "–" }}</td></tr>
-      <tr><th>Rechnungsdatum</th><td>{{ r.rechnungsdatum or "–" }}</td></tr>
-      <tr><th>Leistungsdatum/-zeitraum</th><td>{{ r.leistungsdatum_text or "–" }} ({{ r.leistungs_start or "?" }} bis {{ r.leistungs_ende or "?" }})</td></tr>
-      <tr><th>Gesamtbetrag (brutto)</th><td>{{ "%.2f"|format(r.gesamtbetrag or 0) }} €</td></tr>
-      <tr><th>Nettobetrag</th><td>{{ "%.2f"|format(r.netto_eff or 0) }} €</td></tr>
-      <tr><th>MwSt</th><td>{{ "%.2f"|format(r.mwst or 0) }} €</td></tr>
-      <tr><th>davon Insolvenzforderung</th><td>{{ "%.2f"|format(r.betrag_insolvenzforderung or 0) }} € ({{ r.leistungstage_vor_stichtag or 0 }}/{{ r.leistungstage_gesamt or 0 }} Tage vor Stichtag)</td></tr>
-      <tr><th>zahlbar</th><td>{{ "%.2f"|format(r.betrag_zahhlbar or 0) }} €</td></tr>
+      <tr><th>Rechnungsdatum</th><td>{{ r.rechnungsdatum|de_date }}</td></tr>
+      <tr><th>Leistungsdatum/-zeitraum</th><td>{{ r.leistungsdatum_text or "–" }} ({{ r.leistungs_start|de_date }} bis {{ r.leistungs_ende|de_date }})</td></tr>
+      <tr><th>Gesamtbetrag (brutto)</th><td>{{ (r.gesamtbetrag or 0)|de_eur }}</td></tr>
+      <tr><th>Nettobetrag</th><td>{{ (r.netto_eff or 0)|de_eur }}</td></tr>
+      <tr><th>MwSt</th><td>{{ (r.mwst or 0)|de_eur }}</td></tr>
+      <tr><th>davon Insolvenzforderung</th><td>{{ (r.betrag_insolvenzforderung or 0)|de_eur }} ({{ r.leistungstage_vor_stichtag or 0 }}/{{ r.leistungstage_gesamt or 0 }} Tage vor Stichtag)</td></tr>
+      <tr><th>zahlbar</th><td>{{ (r.betrag_zahhlbar or 0)|de_eur }}</td></tr>
       <tr><th>Anmerkung</th><td>{{ r.ki_anmerkung or "–" }}</td></tr>
     </table>
     <p class="meta">PDF-Markierung: <span class="ampel ampel-gruen">grün</span> / <span class="ampel ampel-rot">rot</span> / <span class="ampel ampel-gelb">gelb</span> = alle gefundenen Datumsangaben &amp; Zeiträume im PDF (in der Ampel-Farbe der Bewertung) — hier habe ich das Leistungsdatum her</p>

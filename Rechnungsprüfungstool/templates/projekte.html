@@ -17,19 +17,19 @@
   {% for p in projekte %}
   <a class="karte karte-gross {% if p.archiviert %}karte-archiviert{% endif %}" href="/projekt/{{ p.id }}">
     <h3>{{ p.name }} {% if p.archiviert %}<span class="badge">archiviert</span>{% endif %}</h3>
-    <p class="meta">Stichtag (Beschluss vorläufiges Verfahren): <strong>{{ p.datum_antragsstellung }}</strong><br>
-       Stichtag (Beschluss eröffnetes Verfahren): <strong>{{ p.datum_eroeffnung or "–" }}</strong></p>
+    <p class="meta">Stichtag (Beschluss vorläufiges Verfahren): <strong>{{ p.datum_antragsstellung|de_date }}</strong><br>
+       Stichtag (Beschluss eröffnetes Verfahren): <strong>{{ p.datum_eroeffnung|de_date }}</strong></p>
     <p class="meta">Partner: <strong>{{ p.partner or "–" }}</strong> · Berater: <strong>{{ p.berater or "–" }}</strong></p>
     {% if p.zahllaeufe %}
     <div class="zl-vorschau">
       <p class="meta"><strong>Zahlläufe:</strong></p>
       {% for z in p.zahllaeufe %}
       <p class="meta">• <strong>{{ z.name }}</strong> — {{ z.s.anzahl }} Rechnungen ·
-        brutto {{ "%.2f"|format(z.s.brutto) }} € · netto {{ "%.2f"|format(z.s.netto) }} €</p>
+        brutto {{ (z.s.brutto)|de_eur }} · netto {{ (z.s.netto)|de_eur }}</p>
       <p class="ampel-zeile">
-        <span class="ampel ampel-rot">Insolvenzforderung (nicht freigegeben): brutto {{ "%.2f"|format(z.s.rot) }} € · netto {{ "%.2f"|format(z.s.rot_netto) }} €</span>
-        <span class="ampel ampel-gelb">Prüffälle: brutto {{ "%.2f"|format(z.s.gelb) }} € · netto {{ "%.2f"|format(z.s.gelb_netto) }} €</span>
-        <span class="ampel ampel-gruen">freigegeben: brutto {{ "%.2f"|format(z.s.gruen) }} € · netto {{ "%.2f"|format(z.s.gruen_netto) }} €</span>
+        <span class="ampel ampel-rot">Insolvenzforderung (nicht freigegeben): brutto {{ (z.s.rot)|de_eur }} · netto {{ (z.s.rot_netto)|de_eur }}</span>
+        <span class="ampel ampel-gelb">Prüffälle: brutto {{ (z.s.gelb)|de_eur }} · netto {{ (z.s.gelb_netto)|de_eur }}</span>
+        <span class="ampel ampel-gruen">freigegeben: brutto {{ (z.s.gruen)|de_eur }} · netto {{ (z.s.gruen_netto)|de_eur }}</span>
       </p>
       {% endfor %}
     </div>

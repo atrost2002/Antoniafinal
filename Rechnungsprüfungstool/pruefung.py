@@ -194,6 +194,26 @@ def betraege_plausibel(gesamtbetrag, nettobetrag, mwst):
     return g, n, m
 
 
+def de_date(v):
+    """ISO-Datum -> TT.MM.JJJJ (deutsche Darstellung)."""
+    if not v:
+        return "–"
+    m = re.match(r"(\d{4})-(\d{2})-(\d{2})", str(v))
+    if m:
+        return f"{m.group(3)}.{m.group(2)}.{m.group(1)}"
+    return str(v)
+
+
+def de_eur(v):
+    """Zahl -> deutsche Formatierung 1.234,56 €."""
+    try:
+        x = float(v or 0)
+    except (TypeError, ValueError):
+        return "0,00 €"
+    s = f"{x:,.2f}"  # 1,234.56
+    return s.replace(",", "\x00").replace(".", ",").replace("\x00", ".") + " €"
+
+
 def netto_eff(r):
     """Effektiver Nettobetrag einer Rechnung: Nettobetrag, sonst Brutto-MwSt, sonst Brutto."""
     n = r.get("nettobetrag")
@@ -210,13 +230,13 @@ def anmerkung(farbe, hinweis, stichtag_, start=None, ende=None, ab=None):
     h = (hinweis or "").strip()
     if farbe == "rot":
         if ab and ab.get("n_pre"):
-            basis = (f"Leistungszeitraum {start} bis {ende}: {ab['n_pre']} von {ab['n_gesamt']} Tagen "
-                     f"vor Stichtag {stichtag_.isoformat()} -> {ab['betrag_insolvenzforderung']:.2f} EUR "
-                     f"Insolvenzforderung, {ab['betrag_zahhlbar']:.2f} EUR zahlbar")
+            basis = (f"Leistungszeitraum {de_date(start)} bis {de_date(ende)}: {ab['n_pre']} von {ab['n_gesamt']} Tagen "
+                     f"vor Stichtag {de_date(stichtag_)} -> {de_eur(ab['betrag_insolvenzforderung'])} "
+                     f"Insolvenzforderung, {de_eur(ab['betrag_zahhlbar'])} zahlbar")
         else:
-            basis = f"Leistungsdatum vor Stichtag {stichtag_.isoformat()} -> Insolvenzforderung, nicht zahlen"
+            basis = f"Leistungsdatum vor Stichtag {de_date(stichtag_)} -> Insolvenzforderung, nicht zahlen"
     elif farbe == "gelb":
         basis = f"Prueffall - nicht eindeutig zuordenbar"
     else:
-        basis = f"Leistungszeitraum {start} bis {ende} im Verfahrenszeitraum ab {stichtag_.isoformat()}"
+        basis = f"Leistungszeitraum {de_date(start)} bis {de_date(ende)} im Verfahrenszeitraum ab {de_date(stichtag_)}"
     return f"{basis}. {h}".strip() if h else basis + "."

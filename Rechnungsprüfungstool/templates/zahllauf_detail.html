@@ -3,16 +3,16 @@
 {% block content %}
 <h1>Zahllauf: {{ zahllauf.name }} <a class="btn" style="font-size:12px; padding:4px 10px;" href="/zahllauf/{{ zahllauf.id }}/edit">bearbeiten</a></h1>
 <p>Projekt: <a href="/projekt/{{ projekt.id }}">{{ projekt.name }}</a>
-   (Beschluss vorläufiges Verfahren: {{ projekt.datum_antragsstellung }}{% if projekt.datum_eroeffnung %}, Beschluss eröffnetes Verfahren: {{ projekt.datum_eroeffnung }}{% endif %})</p>
+   (Beschluss vorläufiges Verfahren: {{ projekt.datum_antragsstellung|de_date }}{% if projekt.datum_eroeffnung %}, Beschluss eröffnetes Verfahren: {{ projekt.datum_eroeffnung|de_date }}{% endif %})</p>
 
 <h2>Übersicht</h2>
 {% if summen.in_verarbeitung.anzahl > 0 %}<p class="meta"><em>Seite lädt alle 5 s neu, bis die KI fertig ist…</em></p>{% endif %}
 <div class="fortschritt">
   <strong>{{ fortschritt.freigegeben }} von {{ fortschritt.gesamt }} Belegen freigegeben</strong>
   <div class="balken"><div class="balken-füllung" style="width: {{ (100 * fortschritt.freigegeben / fortschritt.gesamt) if fortschritt.gesamt else 0 }}%"></div></div>
-  <span class="meta">Gesamt: {{ "%.2f"|format(fortschritt.summe_gesamt) }} € ·
-    freigegeben: {{ "%.2f"|format(fortschritt.summe_freigegeben) }} € ·
-    nicht freigegeben: {{ "%.2f"|format(fortschritt.summe_nicht_freigegeben) }} €</span>
+  <span class="meta">Gesamt: {{ (fortschritt.summe_gesamt)|de_eur }} ·
+    freigegeben: {{ (fortschritt.summe_freigegeben)|de_eur }} ·
+    nicht freigegeben: {{ (fortschritt.summe_nicht_freigegeben)|de_eur }}</span>
 </div>
 <table>
   <tr><th> Ampel </th><th>Anzahl</th><th>Brutto</th><th>Netto</th><th>davon Insolvenzforderung</th></tr>
@@ -20,9 +20,9 @@
   <tr>
     <td><span class="ampel ampel-{{ farbe }}">{{ {'rot': 'Insolvenzforderung (nicht freigegeben)', 'gelb': 'Prüffälle', 'gruen': 'freigegeben', 'in_verarbeitung': 'in Verarbeitung'}.get(farbe, farbe) }}</span></td>
     <td>{{ summen[farbe].anzahl }}</td>
-    <td>{{ "%.2f"|format(summen[farbe].gesamt) }} €</td>
-    <td>{{ "%.2f"|format(summen[farbe].netto) }} €</td>
-    <td>{{ "%.2f"|format(summen[farbe].insolvenz) }} €</td>
+    <td>{{ (summen[farbe].gesamt)|de_eur }}</td>
+    <td>{{ (summen[farbe].netto)|de_eur }}</td>
+    <td>{{ (summen[farbe].insolvenz)|de_eur }}</td>
   </tr>
   {% endfor %}
 </table>
@@ -58,10 +58,10 @@
     <td>{{ r.dateiname }} (S. {{ r.seitenanzahl or "?" }})</td>
     <td>{{ r.rechnungsnummer or "–" }}</td>
     <td>{{ r.leistungsdatum_text or "–" }}</td>
-    <td>{{ "%.2f"|format(r.gesamtbetrag or 0) }} €</td>
-    <td>{{ "%.2f"|format(r.netto_eff or 0) }} €</td>
-    <td>{{ "%.2f"|format(r.betrag_insolvenzforderung or 0) }} €</td>
-    <td>{{ "%.2f"|format(r.betrag_zahhlbar or 0) }} €</td>
+    <td>{{ (r.gesamtbetrag or 0)|de_eur }}</td>
+    <td>{{ (r.netto_eff or 0)|de_eur }}</td>
+    <td>{{ (r.betrag_insolvenzforderung or 0)|de_eur }}</td>
+    <td>{{ (r.betrag_zahhlbar or 0)|de_eur }}</td>
     <td>{% if r.status == "in_verarbeitung" %}<span class="ampel ampel-in_verarbeitung">in Verarbeitung</span>{% else %}<span class="ampel ampel-{{ r.ampel }}">{{ r.ampel }}</span>{% endif %}</td>
     <td>{{ r.status }}</td>
     <td><a href="/rechnung/{{ r.id }}">review</a></td>

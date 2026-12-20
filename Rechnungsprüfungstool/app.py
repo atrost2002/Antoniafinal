@@ -31,6 +31,10 @@ app = FastAPI(title="Rechnungsprüfungstool")
 templates = Jinja2Templates(directory=os.path.join(BASE_DIR, "templates"))
 app.mount("/static", StaticFiles(directory=os.path.join(BASE_DIR, "static")), name="static")
 
+
+templates.env.filters["de_date"] = pruefung.de_date
+templates.env.filters["de_eur"] = pruefung.de_eur
+
 db.init_db()
 
 
@@ -67,6 +71,21 @@ def pruefe_rechnung(projekt, f):
         kandidaten.extend(pruefung.alle_daten_in_text(str(k)))
     for t in (f.get("anmerkung") or "", f.get("widerspruch") or "", f.get("leistungsdatum_text") or ""):
         kandidaten.extend(pruefung.alle_daten_in_text(t))
+    # Rechnungsdatum ist nur Leistungsdatum bei explizitem Hinweis im Text
+    # ("Lieferdatum entspricht Rechnungsdatum" o.ä.) — sonst verwerfen.
+    rd = None
+    try:
+        rd = date.fromisoformat(f["rechnungsdatum"]) if f.get("rechnungsdatum") else None
+    except ValueError:
+        rd = None
+    text_all = " ".join(str(f.get(k) or "") for k in
+                        ("leistungsdatum_text", "anmerkung", "widerspruch")).lower()
+    rechn_als_leistung = any(w in text_all for w in
+                             ("entspricht", "gleich", "gilt als", "ist das leistungsdatum"))
+    if rd and not rechn_als_leistung:
+        kandidaten = [k for k in kandidaten if not (k[0] == rd and k[1] == rd)]
+    if rd and not rechn_als_leistung and not f.get("leistungsdatum_text") and start == rd and ende == rd:
+        start = ende = None
     if kandidaten:
         k_start = min(k[0] for k in kandidaten)
         k_ende = max(k[1] for k in kandidaten)
@@ -366,38 +385,77 @@ def bereinige_pdf(src, dst):
     doc.close()
 
 
+def _merge_rects(rects):
+    """Überlappende/doppelte Rects zu einer sauberen Liste mergen (keine Doppel-Markierung)."""
+    import pymupdf
+    out = []
+    for r in sorted(rects, key=lambda x: (x.y0, x.x0)):
+        r = pymupdf.Rect(r)
+        merged = False
+        for i, o in enumerate(out):
+            if r.intersects(o):
+                out[i] = o | r  # Union
+                merged = True
+                break
+        if not merged:
+            out.append(r)
+    # nach dem Mergen evtl. entstandene neue Überlappungen nochmal glätten
+    changed = True
+    while changed:
+        changed = False
+        for i in range(len(out)):
+            for j in range(i + 1, len(out)):
+                if out[i].intersects(out[j]):
+                    out[i] = out[i] | out[j]
+                    del out[j]
+                    changed = True
+                    break
+            if changed:
+                break
+    return out
+
+
 def markiere_pdf(src, r):
-    """Markiert im PDF alle Datumsangaben/Zeiträume in Ampel-Farbe.
+    """Markiert im PDF NUR das Leistungsdatum/-zeitraum (inkl. Label) in Ampel-Farbe.
+    Rechnungsdatum nur, wenn es als Leistungsdatum verwendet wurde. Andere Daten
+    (z. B. 'zahlbar bis', Bestelldatum) werden NICHT markiert.
     Ergebnis nur im Speicher (Bytes) — wird NIE in der Datei gespeichert."""
     import pymupdf
     farbe = AMPEL_FARBE.get(r.get("ampel") or "gelb", AMPEL_FARBE["gelb"])
     suchbegriffe = set()
-    for key in ("leistungsdatum_text", "rechnungsdatum", "leistungs_start", "leistungs_ende"):
+    for key in ("leistungsdatum_text", "leistungs_start", "leistungs_ende"):
         v = r.get(key)
         if v:
             suchbegriffe.add(str(v))
             if "-" in str(v) and len(str(v)) == 10:
                 y, m, d = str(v).split("-")
                 suchbegriffe.add(f"{d}.{m}.{y}")
-    for begriff in ("Leistungszeitraum", "Leistungsdatum", "Lieferdatum", "Zeitraum",
+    # Rechnungsdatum nur markieren, wenn es als Leistungsdatum genutzt wurde
+    if r.get("rechnungsdatum") and r.get("leistungs_start") == r.get("rechnungsdatum"):
+        v = str(r["rechnungsdatum"])
+        suchbegriffe.add(v)
+        y, m, d = v.split("-")
+        suchbegriffe.add(f"{d}.{m}.{y}")
+    for begriff in ("Leistungszeitraum", "Leistungsdatum", "Lieferdatum",
                     "Wareneingang", "gem. Lieferschein", "lt. Lieferschein", "Lieferschein"):
         suchbegriffe.add(begriff)
     doc = pymupdf.open(src)
     gesamt_annot = 0
     for page in doc:
         text = page.get_text()
-        # alle Datumsangaben + Monatsangaben + Zeiträume -> Ampel-Farbe
-        treffer = [m.group(0) for m in DATUM_RE.finditer(text)]
-        treffer += [m.group(0) for m in MONAT_RE.finditer(text)]
+        # Monats-/Jahresangaben (z. B. "Oktober 2026") als Zeitraum markieren
+        treffer = [m.group(0) for m in MONAT_RE.finditer(text)]
         treffer += sorted(suchbegriffe, key=len, reverse=True)
-        page_annot = 0
+        rects = []
         for begriff in treffer:
             for rect in page.search_for(begriff):
-                annot = page.add_highlight_annot(rect)
-                annot.set_colors(stroke=farbe)
-                annot.update()
-                page_annot += 1
-        gesamt_annot += page_annot
+                rects.append(rect)
+        rects = _merge_rects(rects)
+        for rect in rects:
+            annot = page.add_highlight_annot(rect)
+            annot.set_colors(stroke=farbe)
+            annot.update()
+            gesamt_annot += 1
     # Fallback: Leistungsdatum erkannt, aber kein Text im PDF matchbar (z. B. Scan)
     # -> farbige Notiz oben auf Seite 1, damit IMMER eine Markierung sichtbar ist
     if gesamt_annot == 0 and (r.get("leistungs_start") or r.get("leistungsdatum_text")):

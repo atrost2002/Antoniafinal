@@ -1,8 +1,8 @@
 {% extends "base.html" %}
 {% block content %}
 <h1>{{ projekt.name }}</h1>
-<p class="meta">Stichtag (Beschluss vorläufiges Verfahren): {{ projekt.datum_antragsstellung }} ·
-   Stichtag (Beschluss eröffnetes Verfahren): {{ projekt.datum_eroeffnung or "–" }}<br>
+<p class="meta">Stichtag (Beschluss vorläufiges Verfahren): {{ projekt.datum_antragsstellung|de_date }} ·
+   Stichtag (Beschluss eröffnetes Verfahren): {{ projekt.datum_eroeffnung|de_date }}<br>
    Partner: <strong>{{ projekt.partner or "–" }}</strong> · Berater: <strong>{{ projekt.berater or "–" }}</strong>
    · <a href="/projekt/{{ projekt.id }}/edit">Projekt bearbeiten</a>
    · {% if projekt.archiviert %}
@@ -20,12 +20,12 @@
     <p class="meta">{{ z.typ }} · {{ z.created_at }}</p>
     <div class="zl-betraege">
       <p>{{ z.s.anzahl }} Rechnungen</p>
-      <p>brutto: {{ "%.2f"|format(z.s.brutto) }} €</p>
-      <p>netto: {{ "%.2f"|format(z.s.netto) }} €</p>
+      <p>brutto: {{ (z.s.brutto)|de_eur }}</p>
+      <p>netto: {{ (z.s.netto)|de_eur }}</p>
       <p class="ampel-zeile">
-        <span class="ampel ampel-rot">Insolvenzforderung (nicht freigegeben): brutto {{ "%.2f"|format(z.s.rot) }} € · netto {{ "%.2f"|format(z.s.rot_netto) }} €</span>
-        <span class="ampel ampel-gelb">Prüffälle: brutto {{ "%.2f"|format(z.s.gelb) }} € · netto {{ "%.2f"|format(z.s.gelb_netto) }} €</span>
-        <span class="ampel ampel-gruen">freigegeben: brutto {{ "%.2f"|format(z.s.gruen) }} € · netto {{ "%.2f"|format(z.s.gruen_netto) }} €</span>
+        <span class="ampel ampel-rot">Insolvenzforderung (nicht freigegeben): brutto {{ (z.s.rot)|de_eur }} · netto {{ (z.s.rot_netto)|de_eur }}</span>
+        <span class="ampel ampel-gelb">Prüffälle: brutto {{ (z.s.gelb)|de_eur }} · netto {{ (z.s.gelb_netto)|de_eur }}</span>
+        <span class="ampel ampel-gruen">freigegeben: brutto {{ (z.s.gruen)|de_eur }} · netto {{ (z.s.gruen_netto)|de_eur }}</span>
       </p>
     </div>
     {% if z.ampeln.in_verarbeitung %}<p class="ampel-zeile"><span class="ampel ampel-in_verarbeitung">in Arbeit {{ z.ampeln.in_verarbeitung }}</span></p>{% endif %}
