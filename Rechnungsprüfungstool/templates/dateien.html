@@ -82,7 +82,14 @@
     </table>
     <p class="meta">PDF-Markierung: <span class="ampel ampel-gruen">grün</span> / <span class="ampel ampel-rot">rot</span> / <span class="ampel ampel-gelb">gelb</span> = alle gefundenen Datumsangaben &amp; Zeiträume im PDF (in der Ampel-Farbe der Bewertung) — hier habe ich das Leistungsdatum her</p>
     <p>
-      <iframe src="/rechnung/{{ r.id }}/datei" title="{{ r.dateiname }}" width="100%" height="550px"></iframe>
+      <a class="btn" href="/rechnung/{{ r.id }}/datei" target="_blank">PDF in neuem Tab öffnen</a>
+      {% if r.scan and r.seitenanzahl %}
+        {% for pg in range(1, (r.seitenanzahl or 1) + 1) %}
+        <p style="margin:8px 0"><img src="/rechnung/{{ r.id }}/bild?page={{ pg }}" alt="Seite {{ pg }}" style="max-width:100%; border:1px solid #ccc"></p>
+        {% endfor %}
+      {% else %}
+      <iframe src="/rechnung/{{ r.id }}/datei" title="{{ r.dateiname }}" width="100%" style="height:75vh; min-height:550px; border:1px solid #ccc"></iframe>
+      {% endif %}
     </p>
 
     {% else %}

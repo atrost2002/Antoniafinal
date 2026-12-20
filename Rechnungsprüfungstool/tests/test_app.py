@@ -362,3 +362,29 @@ def test_anzahlung_wie_gutschrift_nur_im_zeitraum():
     assert erg["ist_gutschrift"] == 1 and erg["ampel"] == "rot"
     assert erg["betrag_insolvenzforderung"] == -200.0
     assert "Anzahlung" in erg["ki_anmerkung"]
+
+
+def test_scan_bild_route_und_fallback_markierung(tmp_path):
+    import pymupdf
+    import app as appmod
+    # Scan-PDF: Seite nur mit Bild, kein Text
+    p = tmp_path / "scan.pdf"
+    doc = pymupdf.open()
+    pg = doc.new_page()
+    pg.insert_image(pymupdf.Rect(0, 0, 200, 200), filename=None, pixmap=pymupdf.Pixmap(pymupdf.csRGB, pymupdf.IRect(0, 0, 10, 10)))
+    doc.save(str(p)); doc.close()
+    # markiere_pdf: Fallback-Notiz auch ohne Leistungsdatum
+    out = bytes(appmod.markiere_pdf(str(p), {"ampel": "gelb", "leistungs_start": None, "leistungsdatum_text": None}))
+    d = pymupdf.open(stream=out, filetype="pdf")
+    n = sum(1 for x in d for _ in (x.annots() or []))
+    d.close()
+    assert n >= 1
+    # Route: bild liefert PNG
+    pid = db.create_projekt("Scan-Test", "2026-10-09")
+    zid = db.create_zahllauf(pid, "ZL Scan", "einzelne_pdfs")
+    rid = db.insert_rechnung(zid, "scan.pdf", {"status": "manuelle_pruefung", "ampel": "gelb", "seitenanzahl": 1})
+    import shutil, os
+    os.makedirs(os.path.join(appmod.UPLOAD_DIR, str(zid)), exist_ok=True)
+    shutil.copy(str(p), os.path.join(appmod.UPLOAD_DIR, str(zid), "scan.pdf"))
+    resp = client.get(f"/rechnung/{rid}/bild", auth=AUTH)
+    assert resp.status_code == 200 and resp.headers["content-type"] == "image/png" and len(resp.content) > 1000

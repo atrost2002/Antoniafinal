@@ -431,6 +431,14 @@ def dateien(request: Request, zid: int, ampel: str = "alle", rid: int | None = N
     if selected is not None:
         selected["netto_eff"] = pruefung.eff_netto(selected)
         selected["brutto_eff"] = pruefung.eff_betrag(selected)
+        try:
+            import pymupdf
+            _p = os.path.join(UPLOAD_DIR, str(selected["zahllauf_id"]), selected["dateiname"])
+            _d = pymupdf.open(_p)
+            selected["scan"] = 1 if not any(pg.get_text().strip() for pg in _d) else 0
+            _d.close()
+        except Exception:
+            selected["scan"] = 0
     in_arbeit = counts.get("in_verarbeitung", 0) > 0
     return templates.TemplateResponse(request, "dateien.html", {
         "request": request, "projekt": projekt, "zahllauf": z,
@@ -531,15 +539,37 @@ def markiere_pdf(src, r):
             annot.set_colors(stroke=farbe)
             annot.update()
             gesamt_annot += 1
-    # Fallback: Leistungsdatum erkannt, aber kein Text im PDF matchbar (z. B. Scan)
-    # -> farbige Notiz oben auf Seite 1, damit IMMER eine Markierung sichtbar ist
-    if gesamt_annot == 0 and (r.get("leistungs_start") or r.get("leistungsdatum_text")):
+    # Fallback: kein Text im PDF matchbar (z. B. Scan) -> farbige Notiz oben auf
+    # Seite 1, damit IMMER eine Markierung sichtbar ist (auch ohne Leistungsdatum)
+    if gesamt_annot == 0:
         page = doc[0]
-        label = f"Ampel {r.get('ampel')}: Leistungsdatum {r.get('leistungs_start') or r.get('leistungsdatum_text')}"
-        annot = page.add_freetext_annot(pymupdf.Rect(40, 30, 550, 55), label,
+        if r.get("leistungs_start") or r.get("leistungsdatum_text"):
+            label = f"Ampel {r.get('ampel')}: Leistungsdatum {r.get('leistungs_start') or r.get('leistungsdatum_text')}"
+        else:
+            label = f"Ampel {r.get('ampel')}: kein Leistungsdatum im Text gefunden (Scan?) — Prüffall"
+        annot = page.add_freetext_annot(pymupdf.Rect(40, 30, 620, 55), label,
                                         fontsize=11, text_color=farbe)
         annot.update()
     return doc.tobytes()
+
+
+@app.get("/rechnung/{rid}/bild")
+def rechnung_bild(rid: int, page: int = 1, auth=Depends(check_auth)):
+    """Rendert eine PDF-Seite als PNG (mit Markierungen, nur in-memory) — für Scans,
+    die im Browser nicht als PDF angezeigt werden."""
+    from fastapi.responses import Response
+    import pymupdf
+    r = db.get_rechnung(rid)
+    path = os.path.join(UPLOAD_DIR, str(r["zahllauf_id"]), r["dateiname"])
+    ext = os.path.splitext(r["dateiname"])[1].lower()
+    if ext != ".pdf":
+        return FileResponse(path, media_type="image/*")
+    tmp = markiere_pdf(path, r)
+    doc = pymupdf.open(stream=tmp, filetype="pdf")
+    p = doc[min(max(page, 1), doc.page_count) - 1]
+    pix = p.get_pixmap(matrix=pymupdf.Matrix(2, 2))
+    doc.close()
+    return Response(pix.tobytes("png"), media_type="image/png")
 
 
 @app.get("/rechnung/{rid}/datei")
