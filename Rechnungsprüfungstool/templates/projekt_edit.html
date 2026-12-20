@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Projekt bearbeiten: {{ projekt.name }}</h1>
+<form method="post" action="/projekt/{{ projekt.id }}/edit" class="form-karte">
+  <label>Name <input name="name" value="{{ projekt.name }}" required></label>
+  <label>Stichtag (Beschluss vorläufiges Verfahren) <input type="date" name="antrag" value="{{ projekt.datum_antragsstellung }}" required></label>
+  <label>Stichtag (Beschluss eröffnetes Verfahren) <input type="date" name="eroeffnung" value="{{ projekt.datum_eroeffnung or '' }}"></label>
+  <label>Partner <input name="partner" value="{{ projekt.partner or '' }}" required></label>
+  <label>Berater <input name="berater" value="{{ projekt.berater or '' }}" required></label>
+  <button type="submit">Speichern</button>
+  <a class="btn" href="/projekt/{{ projekt.id }}">Abbrechen</a>
+</form>
+{% endblock %}

@@ -3,7 +3,8 @@
 <h1>{{ projekt.name }}</h1>
 <p class="meta">Stichtag (Beschluss vorläufiges Verfahren): {{ projekt.datum_antragsstellung }} ·
    Stichtag (Beschluss eröffnetes Verfahren): {{ projekt.datum_eroeffnung or "–" }}<br>
-   Partner: <strong>{{ projekt.partner or "–" }}</strong> · Berater: <strong>{{ projekt.berater or "–" }}</strong></p>
+   Partner: <strong>{{ projekt.partner or "–" }}</strong> · Berater: <strong>{{ projekt.berater or "–" }}</strong>
+   · <a href="/projekt/{{ projekt.id }}/edit">Projekt bearbeiten</a></p>
 
 <h2>Zahlläufe</h2>
 {% if zahllaeufe %}

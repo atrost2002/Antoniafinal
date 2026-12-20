@@ -109,6 +109,32 @@ def get_projekt(pid, path=None):
         return _one(c, "SELECT * FROM projekt WHERE id=?", (pid,))
 
 
+def update_projekt(pid, felder, path=None):
+    sets, args = [], []
+    for k in ("name", "datum_antragsstellung", "datum_eroeffnung", "partner", "berater"):
+        if k in felder:
+            sets.append(f"{k}=?")
+            args.append(felder[k])
+    if not sets:
+        return
+    args.append(pid)
+    with _conn(path) as c:
+        c.execute(f"UPDATE projekt SET {','.join(sets)} WHERE id=?", args)
+
+
+def update_zahllauf(zid, name=None, typ=None, path=None):
+    sets, args = [], []
+    if name is not None:
+        sets.append("name=?"); args.append(name)
+    if typ is not None:
+        sets.append("typ=?"); args.append(typ)
+    if not sets:
+        return
+    args.append(zid)
+    with _conn(path) as c:
+        c.execute(f"UPDATE zahllauf SET {','.join(sets)} WHERE id=?", args)
+
+
 def create_zahllauf(projekt_id, name, typ, path=None):
     with _conn(path) as c:
         return c.execute(

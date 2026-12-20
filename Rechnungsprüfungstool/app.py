@@ -127,6 +127,34 @@ def projekt_anlegen(name: str = Form(...), antrag: str = Form(...),
     return RedirectResponse(f"/projekt/{pid}", status_code=303)
 
 
+@app.get("/projekt/{pid}/edit", response_class=HTMLResponse)
+def projekt_edit_form(request: Request, pid: int, auth=Depends(check_auth)):
+    return templates.TemplateResponse(request, "projekt_edit.html", {
+        "request": request, "projekt": db.get_projekt(pid)})
+
+
+@app.post("/projekt/{pid}/edit")
+def projekt_edit(pid: int, name: str = Form(...), antrag: str = Form(...),
+                 eroeffnung: str = Form(""), partner: str = Form(""), berater: str = Form(""),
+                 auth=Depends(check_auth)):
+    db.update_projekt(pid, {"name": name, "datum_antragsstellung": antrag,
+                            "datum_eroeffnung": eroeffnung or None, "partner": partner, "berater": berater})
+    return RedirectResponse(f"/projekt/{pid}", status_code=303)
+
+
+@app.get("/zahllauf/{zid}/edit", response_class=HTMLResponse)
+def zahllauf_edit_form(request: Request, zid: int, auth=Depends(check_auth)):
+    z = db.get_zahllauf(zid)
+    return templates.TemplateResponse(request, "zahllauf_edit.html", {
+        "request": request, "zahllauf": z, "projekt": db.get_projekt(z["projekt_id"])})
+
+
+@app.post("/zahllauf/{zid}/edit")
+def zahllauf_edit(zid: int, name: str = Form(...), typ: str = Form(...), auth=Depends(check_auth)):
+    db.update_zahllauf(zid, name=name, typ=typ)
+    return RedirectResponse(f"/zahllauf/{zid}", status_code=303)
+
+
 @app.get("/projekt/{pid}", response_class=HTMLResponse)
 def projekt_detail(request: Request, pid: int, auth=Depends(check_auth)):
     projekt = db.get_projekt(pid)

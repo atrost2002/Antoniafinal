@@ -25,7 +25,7 @@ button { padding: 8px 16px; background: #1f2937; color: #fff; border: 0; border-
 .datei-detail iframe { width: 100%; height: calc(100vh - 260px); min-height: 560px; border: 1px solid #d1d5db; border-radius: 8px; background: #525659; }
 .datei-eintrag { display: block; background: #fff; border: 1px solid #ddd; border-radius: 6px; padding: 8px 10px; margin-bottom: 6px; text-decoration: none; color: inherit; font-size: 13px; }
 .datei-eintrag.aktiv { outline: 2px solid #1f2937; }
-.datei-eintrag .ampel { margin-left: 6px; }
+.datei-eintrag .ampel { display: block; width: fit-content; margin: 4px 0 0; }
 .datei-eintrag .badge { margin-left: 6px; }
 .datei-eintrag .meta { display: block; color: #6b7280; }
 .detail-kopf { font-size: 15px; }

@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block head %}{% if summen.in_verarbeitung.anzahl > 0 %}<meta http-equiv="refresh" content="5">{% endif %}{% endblock %}
 {% block content %}
-<h1>Zahllauf: {{ zahllauf.name }}</h1>
+<h1>Zahllauf: {{ zahllauf.name }} <a class="btn" style="font-size:12px; padding:4px 10px;" href="/zahllauf/{{ zahllauf.id }}/edit">bearbeiten</a></h1>
 <p>Projekt: <a href="/projekt/{{ projekt.id }}">{{ projekt.name }}</a>
    (Beschluss vorläufiges Verfahren: {{ projekt.datum_antragsstellung }}{% if projekt.datum_eroeffnung %}, Beschluss eröffnetes Verfahren: {{ projekt.datum_eroeffnung }}{% endif %})</p>
 

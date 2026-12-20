@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Zahllauf bearbeiten: {{ zahllauf.name }}</h1>
+<p class="meta">Projekt: {{ projekt.name }}</p>
+<form method="post" action="/zahllauf/{{ zahllauf.id }}/edit" class="form-karte">
+  <label>Datum des Zahllaufs <input type="date" name="name" value="{{ zahllauf.name }}" required></label>
+  <label>Typ <select name="typ">
+    <option value="einzelne_pdfs" {% if zahllauf.typ == "einzelne_pdfs" %}selected{% endif %}>einzelne PDFs</option>
+    <option value="sammel_pdf" {% if zahllauf.typ == "sammel_pdf" %}selected{% endif %}>Sammel-PDF</option>
+  </select></label>
+  <button type="submit">Speichern</button>
+  <a class="btn" href="/zahllauf/{{ zahllauf.id }}">Abbrechen</a>
+</form>
+{% endblock %}
