@@ -205,9 +205,7 @@ def projektliste(request: Request, q: str = "", datum: str = "", partner: str = 
     for p in projekte:
         p["zahllaeufe"] = []
         for z in db.list_zahllaeufe(p["id"]):
-            p["zahllaeufe"].append({
-                "id": z["id"], "name": z["name"], "s": _zahllauf_summen(db.list_rechnungen(z["id"])),
-            })
+            p["zahllaeufe"].append({**z, "s": _zahllauf_summen(db.list_rechnungen(z["id"]))})
     return templates.TemplateResponse(request, "projekte.html", {
         "request": request, "projekte": projekte, "q": q, "datum": datum,
         "partner": partner, "berater": berater, "archiviert": archiviert})
@@ -380,14 +378,15 @@ def zahllauf_abschliessen(zid: int, auth=Depends(check_auth)):
         return RedirectResponse(f"/zahllauf/{zid}", status_code=303)
     from datetime import datetime
     db.update_zahllauf(zid, abgeschlossen=1, abgeschlossen_am=datetime.now().strftime("%Y-%m-%d %H:%M:%S"))
-    return RedirectResponse(f"/projekt/{z['projekt_id']}", status_code=303)
+    # zur Projektübersicht (Landingpage) — dort aktualisiert sich der Status sofort
+    return RedirectResponse("/", status_code=303)
 
 
 @app.post("/zahllauf/{zid}/wieder_oeffnen")
 def zahllauf_wieder_oeffnen(zid: int, auth=Depends(check_auth)):
     z = db.get_zahllauf(zid)
     db.update_zahllauf(zid, abgeschlossen=0, abgeschlossen_am=None)
-    return RedirectResponse(f"/projekt/{z['projekt_id']}", status_code=303)
+    return RedirectResponse("/", status_code=303)
 
 
 @app.post("/zahllauf/{zid}/upload")

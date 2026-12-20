@@ -340,3 +340,15 @@ def test_mehrere_positionen_einzeln_kandidaten_bleiben_aussen():
     assert erg["betrag_insolvenzforderung"] == 500.0
     assert erg["betrag_zahhlbar"] == 500.0   # 300 (30.10.) + 200 Rest zahlbar — Rest NICHT pro-rata ueber 03.10.-30.10.
     assert erg["ampel"] == "rot"
+
+
+def test_abschliessen_redirect_auf_projektuebersicht():
+    pid = db.create_projekt("Redirect-Test", "2026-10-09")
+    zid = db.create_zahllauf(pid, "ZL Redirect", "einzelne_pdfs")
+    rid = db.insert_rechnung(zid, "x.pdf", {"status": "offen", "ampel": "gruen", "gesamtbetrag": 1.0})
+    client.post(f"/rechnung/{rid}/freigeben", auth=AUTH, follow_redirects=False)
+    resp = client.post(f"/zahllauf/{zid}/abschliessen", auth=AUTH, follow_redirects=False)
+    assert resp.status_code == 303 and resp.headers["location"] == "/"
+    # Landingpage zeigt Badge abgeschlossen
+    html = client.get("/", auth=AUTH).text
+    assert "abgeschlossen" in html
