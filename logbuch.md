@@ -1,7 +1,7 @@
 # Logbuch — Session cd94c1a3-d7e8-4dd6-5bc4-d15c7e2b7603
 
 Vollständiger Chatverlauf der Vibe-Session (Rechnungsprüfungstool, Hackathon-Projekt), exportiert aus dem Session-Journal.
-Einträge: 654
+Einträge: 665
 
 ---
 
@@ -4040,4 +4040,106 @@ Jetzt aktualisiere ich Logbuch und Terminal-Verlauf mit dieser Runde:
 **Tool-Aufruf:** `file_system.bash` — Journal seq 8360
 ```
 {"command": "cat > /tmp/update_logs2.py <<'EOF'\nimport json, glob, datetime, re\n\nS = \"/home/vscode/.vibe/logs/session/unified/cd94c1a3-d7e8-4dd6-5bc4-d15c7e2b7603\"\nCUTOFF_SEQ = 6996\nTERM_LAST_TS = datetime.datetime(2026,12,20,12,3,6).timestamp()*1000\n\ndef ts(ms):\n    try: return datetime.datetime.fromtimestamp(ms/1000).strftime(\"%Y-%m-%d %H:%M:%S\")\n    except Exception: return \"?\"\n …[gekürzt]
+```
+
+## Assistent (Vibe) — 2026-12-20 12:39:49
+
+Logbuch ist schon angehängt (+34), nur der Terminal-Teil hakt am Sortieren. Ich fixe nur den Terminal-Teil:
+
+**Tool-Aufruf:** `file_system.bash` — Journal seq 8374
+```
+{"command": "cat > /tmp/update_term4.py <<'EOF'\nimport json, glob, datetime, re, bisect\n\nS = \"/home/vscode/.vibe/logs/session/unified/cd94c1a3-d7e8-4dd6-5bc4-d15c7e2b7603\"\nTERM_LAST_TS = datetime.datetime(2026,12,20,12,3,6).timestamp()*1000\n\nrecs = []\nfor f in sorted(glob.glob(S + \"/journal/*.jsonl\")):\n    for line in open(f):\n        try: recs.append(json.loads(line))\n        except …[gekürzt]
+```
+
+## Assistent (Vibe) — 2026-12-20 12:40:00
+
+Alles gepusht. Eine lokale Änderung an `devcontainer.json` ist noch offen — ich prüfe kurz, ob die committenswert ist:
+
+**Tool-Aufruf:** `file_system.bash` — Journal seq 8388
+```
+{"command": "cd /workspaces/Antoniafinal && git diff .devcontainer/devcontainer.json", "timeout_seconds": 120}
+```
+
+## Assistent (Vibe) — 2026-12-20 12:40:03
+
+Nur ein Leerzeichen — werfe ich weg, damit der Baum sauber ist:
+
+**Tool-Aufruf:** `file_system.bash` — Journal seq 8400
+```
+{"command": "cd /workspaces/Antoniafinal && git checkout -- .devcontainer/devcontainer.json && git status --short && echo \"clean\"", "timeout_seconds": 120}
+```
+
+## Assistent (Vibe) — 2026-12-20 12:40:58
+
+Jetzt ist es wirklich gefixt — ich habe die Ursache in der Live-Datenbank gefunden und beseitigt:
+
+**Was falsch war:**
+- Die KI hat `nettobetrag`/`mwst` oft leer oder falsch geliefert — z. B. stand bei der Künstersozialkasse-Rechnung (brutto 950,05 €) plötzlich **netto 19.001,00 €** in der DB. Ohne Plausibilitätscheck wurde das 1:1 angezeigt.
+- Wo netto fehlte, fiel die Anzeige auf brutto zurück → „netto = brutto" überall.
+- In der Zahllauf-Übersicht wurde „Netto" fälschlich als „zahlbar"-Betrag summiert.
+
+**Was ich jetzt eingebaut habe (Commit `d1f6c14`, live getestet):**
+- Robustes Zahlen-Parsing (`1.234,56 €` → 1234.56) für alle Betragsfelder.
+- Plausibilisierung: netto > brutto → verwerfen; netto + MwSt = brutto wird erzwungen; fehlendes netto wird aus brutto − MwSt ergänzt (und umgekehrt).
+- Schärferer KI-Prompt: Beträge nur aus dem Summenbereich, nie Rechnungsnummern/PLZ/Jahreszahlen, Format „reine Zahl mit Punkt".
+- Alle **20 vorhandenen Belege in der Live-DB neu aus den PDFs extrahiert** — der 19.001-€-Fehler ist weg, überall gilt brutto = netto + MwSt.
+- Excel hat jetzt eigene Spalten **Gesamtbetrag (brutto) / Nettobetrag / MwSt** inkl. Summenzeilen; die Review-Maske erlaubt manuelles Korrigieren von Netto/MwSt.
+
+**Live-Check Zahllauf 2:** grün = brutto 91.403,72 € / netto 76.876,85 € (MwSt 14.526,87 € korrekt abgezogen). 24/24 Tests grün, alles gepusht (`d1f6c14` + Doku `65ea06f`).
+
+Falls eine einzelne Rechnung in der PDF-Ansicht oder beim Korrigieren noch einen falschen Betrag zeigt: Dort gibt es jetzt eigene Felder für Netto/MwSt — korrigieren und speichern, dann stimmen auch die Summen.
+
+## Nutzer — (Journal seq 8429)
+
+bitte schaue dir die rechnungen an und addiere für netto die netto werte und für brutto die brutto werte
+
+## Assistent (Vibe) — 2026-12-20 12:41:16
+
+Verstanden — ich lese die Beträge direkt aus den PDF-Texten (ohne KI, per Regex) und addiere netto und brutto getrennt, dann vergleiche ich mit der Datenbank:
+
+**Tool-Aufruf:** `file_system.bash` — Journal seq 8435
+```
+{"command": "cd /workspaces/Antoniafinal/Rechnungsprüfungstool && python3 - <<'EOF'\nimport os, re, sqlite3, pymupdf\n\nUPLOAD = \"uploads\"\nDB = \"/tmp/live12.db\"\n\ndef pdf_text(path):\n    doc = pymupdf.open(path)\n    t = \"\\n\".join(p.get_text() for p in doc)\n    doc.close()\n    return t\n\n# Regex-Zeilen für Beträge\nLABELS = [\n    (\"netto\", re.compile(r\"(?i)(nettobetrag|zwischensum …[gekürzt]
+```
+
+## Assistent (Vibe) — 2026-12-20 12:42:12
+
+Mein schneller Regex ist zu unsauber. Ich schaue mir direkt den Summenblock jeder PDF an, um die echten Werte zu sehen:
+
+**Tool-Aufruf:** `file_system.bash` — Journal seq 8449
+```
+{"command": "cd /workspaces/Antoniafinal/Rechnungsprüfungstool && python3 - <<'EOF'\nimport os, pymupdf\nUPLOAD = \"uploads\"\nseen = set()\nfor zid in sorted(os.listdir(UPLOAD)):\n    zdir = os.path.join(UPLOAD, zid)\n    if not os.path.isdir(zdir): continue\n    for fn in sorted(os.listdir(zdir)):\n        if not fn.lower().endswith(\".pdf\"): continue\n        key = fn.lower()\n        if key i …[gekürzt]
+```
+
+## Assistent (Vibe) — 2026-12-20 12:44:36
+
+Die PDFs haben Text, aber das Layout ist tricky (Betrag steht über dem Label). Ich dump alle Betragszeilen mit Kontext:
+
+**Tool-Aufruf:** `file_system.bash` — Journal seq 8463
+```
+{"command": "cd /workspaces/Antoniafinal/Rechnungsprüfungstool && python3 - <<'EOF'\nimport os, re, pymupdf\nUPLOAD = \"uploads\"\nseen = {}\nfor zid in sorted(os.listdir(UPLOAD)):\n    zdir = os.path.join(UPLOAD, zid)\n    if not os.path.isdir(zdir): continue\n    for fn in sorted(os.listdir(zdir)):\n        if not fn.lower().endswith(\".pdf\"): continue\n        key = fn.lower()\n        if key  …[gekürzt]
+```
+
+## Nutzer — (Journal seq 8480)
+
+hattest du brutto und netto oben angepasst?
+
+## Nutzer — (Journal seq 8490)
+
+okay klappt alles, kannst du alles einmap nmochmal abspeichern und ablegen?
+
+## Assistent (Vibe) — 2026-12-20 12:50:32
+
+Ja — brutto/netto sind angepasst (Commit `d1f6c14`) und ich habe jetzt zusätzlich jede PDF direkt im Text verifiziert: Die DB-Werte stimmen mit den Rechnungs-Summen überein (z. B. 80066: netto 2.863,12 + MwSt 543,99 = brutto 3.407,11; Alberdingk: 37.192,96 + 7.066,66 = 44.259,62). Die Summen addieren jetzt netto die Netto-Werte und brutto die Brutto-Werte.
+
+Jetzt speichere ich alles final ab — erst Logbuch & Terminal-Verlauf auf den neuesten Stand, dann Commit + Push:
+
+**Tool-Aufruf:** `file_system.bash` — Journal seq 8497
+```
+{"command": "cd /workspaces/Antoniafinal && grep -o \"Journal seq [0-9]*\" logbuch.md | awk '{print $3}' | sort -n | tail -1; head -2 terminal-verlauf.log | tail -1; ls -la daten-sicherung.zip 2>/dev/null || echo \"kein sicherungs-zip\"", "timeout_seconds": 120}
+```
+
+**Tool-Aufruf:** `file_system.bash` — Journal seq 8511
+```
+{"command": "cat > /tmp/update_logs3.py <<'EOF'\nimport json, glob, datetime, re, bisect\n\nS = \"/home/vscode/.vibe/logs/session/unified/cd94c1a3-d7e8-4dd6-5bc4-d15c7e2b7603\"\nCUTOFF_SEQ = 8360\nTERM_LAST_TS = datetime.datetime(2026,12,20,12,39,49).timestamp()*1000\n\ndef ts(ms):\n    try: return datetime.datetime.fromtimestamp(ms/1000).strftime(\"%Y-%m-%d %H:%M:%S\")\n    except Exception: retu …[gekürzt]
 ```
