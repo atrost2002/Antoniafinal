@@ -338,7 +338,6 @@ def markiere_pdf(src, dst, r):
     Rechnungsnummer/Rechnungsdatum/Beträge zusätzlich blau."""
     import pymupdf
     farbe = AMPEL_FARBE.get(r.get("ampel") or "gelb", AMPEL_FARBE["gelb"])
-    blau = (0.35, 0.6, 1.0)  # helles Blau, gut lesbar
     suchbegriffe = set()
     for key in ("leistungsdatum_text", "rechnungsdatum", "leistungs_start", "leistungs_ende"):
         v = r.get(key)
@@ -350,7 +349,6 @@ def markiere_pdf(src, dst, r):
     for begriff in ("Leistungszeitraum", "Leistungsdatum", "Lieferdatum", "Zeitraum",
                     "Wareneingang", "gem. Lieferschein", "lt. Lieferschein", "Lieferschein"):
         suchbegriffe.add(begriff)
-    rechnungsnr = r.get("rechnungsnummer")
     doc = pymupdf.open(src)
     for page in doc:
         text = page.get_text()
@@ -362,18 +360,6 @@ def markiere_pdf(src, dst, r):
             for rect in page.search_for(begriff):
                 annot = page.add_highlight_annot(rect)
                 annot.set_colors(stroke=farbe)
-                annot.update()
-        # Rechnungsnummer, Rechnungsdatum, Beträge -> blau
-        blau_liste = []
-        if rechnungsnr:
-            blau_liste.append(str(rechnungsnr))
-        blau_liste += [m.group(0) for m in BETRAG_RE.finditer(text)]
-        for begriff in ("Rechnungsdatum", "Rechnungsnr", "Rechnung", "Nettobetrag", "MwSt", "Gesamtbetrag", "Brutto"):
-            blau_liste.append(begriff)
-        for begriff in blau_liste:
-            for rect in page.search_for(begriff):
-                annot = page.add_highlight_annot(rect)
-                annot.set_colors(stroke=blau)
                 annot.update()
     doc.save(dst, garbage=3, deflate=True)
     doc.close()
