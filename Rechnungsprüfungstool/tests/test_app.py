@@ -278,3 +278,27 @@ def test_positionen_abgrenzung_in_pruefe_rechnung():
     f2 = {"gesamtbetrag": 500.0, "leistungspositionen": [{"datum": "2026-10-10", "betrag": 500.0, "text": "B"}], "anmerkung": ""}
     erg2 = appmod.pruefe_rechnung(projekt, f2)
     assert erg2["ampel"] == "gruen" and erg2["betrag_insolvenzforderung"] == 0.0
+
+
+def test_gutschrift_nur_im_gleichen_zeitraum_verrechnet():
+    import app as appmod
+    projekt = {"datum_antragsstellung": "2026-10-09", "datum_eroeffnung": None}
+    # Gutschrift auf Leistung VOR Stichtag -> rot, mindert nur Insolvenzforderungen (negativ)
+    f = {"dokument_typ": "gutschrift", "leistungsdatum_text": "05.10.2026", "gesamtbetrag": 200.0, "anmerkung": ""}
+    erg = appmod.pruefe_rechnung(projekt, f)
+    assert erg["ist_gutschrift"] == 1 and erg["ampel"] == "rot"
+    assert erg["betrag_insolvenzforderung"] == -200.0 and erg["betrag_zahhlbar"] == 0.0
+    # Gutschrift auf Leistung AB Stichtag -> gruen, mindert nur zahlbare Betraege
+    f2 = {"dokument_typ": "gutschrift", "leistungsdatum_text": "15.10.2026", "gesamtbetrag": 200.0, "anmerkung": ""}
+    erg2 = appmod.pruefe_rechnung(projekt, f2)
+    assert erg2["ampel"] == "gruen" and erg2["betrag_zahhlbar"] == -200.0 and erg2["betrag_insolvenzforderung"] == 0.0
+    # gemischter Zeitraum: pro-rata, beide Anteile negativ
+    f3 = {"dokument_typ": "gutschrift", "leistungsdatum_text": "Oktober 2026", "gesamtbetrag": 3100.0, "anmerkung": ""}
+    erg3 = appmod.pruefe_rechnung(projekt, f3)
+    assert erg3["ampel"] == "rot"
+    assert erg3["betrag_insolvenzforderung"] == -800.0 and erg3["betrag_zahhlbar"] == -2300.0
+    # Summen: Rechnung 1000 zahlbar + Gutschrift -200 -> frei brutto 800
+    recs = [{"gesamtbetrag": 1000.0, "ist_gutschrift": 0, "ampel": "gruen", "status": "freigegeben", "nettobetrag": None, "mwst": None},
+            {"gesamtbetrag": 200.0, "ist_gutschrift": 1, "ampel": "gruen", "status": "freigegeben", "nettobetrag": None, "mwst": None}]
+    s = appmod._zahllauf_summen(recs)
+    assert s["frei_brutto"] == 800.0

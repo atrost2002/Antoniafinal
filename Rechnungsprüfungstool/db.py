@@ -67,6 +67,8 @@ def _migriere(path=None):
             c.execute("ALTER TABLE rechnung ADD COLUMN mwst REAL")
         if "positionen_json" not in spalten:
             c.execute("ALTER TABLE rechnung ADD COLUMN positionen_json TEXT")
+        if "ist_gutschrift" not in spalten:
+            c.execute("ALTER TABLE rechnung ADD COLUMN ist_gutschrift INTEGER NOT NULL DEFAULT 0")
         z_spalten = {r[1] for r in c.execute("PRAGMA table_info(zahllauf)").fetchall()}
         if "abgeschlossen" not in z_spalten:
             c.execute("ALTER TABLE zahllauf ADD COLUMN abgeschlossen INTEGER NOT NULL DEFAULT 0")
@@ -79,7 +81,7 @@ RECHNUNG_FELDER = [
     "seitenanzahl", "rechnungsnummer", "rechnungsdatum", "leistungsdatum_text",
     "leistungs_start", "leistungs_ende", "leistungstage_gesamt",
     "leistungstage_vor_stichtag", "gesamtbetrag", "nettobetrag", "mwst", "betrag_insolvenzforderung",
-    "betrag_zahhlbar", "ampel", "ki_anmerkung", "positionen_json",
+    "betrag_zahhlbar", "ampel", "ki_anmerkung", "positionen_json", "ist_gutschrift",
 ]
 
 
@@ -177,6 +179,8 @@ def get_zahllauf(zid, path=None):
 
 def insert_rechnung(zahllauf_id, dateiname, felder, path=None):
     werte = {k: felder.get(k) for k in RECHNUNG_FELDER}
+    if werte.get("ist_gutschrift") is None:
+        werte["ist_gutschrift"] = 0
     cols = ",".join(werte.keys())
     status = felder.get("status", "offen")
     datei_hash = felder.get("datei_hash")

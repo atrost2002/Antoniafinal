@@ -46,9 +46,9 @@ def test_export_zwei_bereiche(tmp_path):
     # Detailblatt nicht freigegeben: R-1001 mit Abgrenzung
     ws = wb["Nicht freigegeben"]
     alle = [[c.value for c in row] for row in ws.iter_rows()]
-    header_idx = next(i for i, row in enumerate(alle) if row[0] == "Rechnungsnummer")
+    header_idx = next(i for i, row in enumerate(alle) if row[1] == "Rechnungsnummer")
     assert alle[header_idx] == SPALTEN
-    r1 = next(row for row in alle if row[0] == "R-1001")
+    r1 = next(row for row in alle if row[1] == "R-1001")
     assert r1[SPALTEN.index("Betrag Insolvenzforderung")] == 800.0
     assert r1[SPALTEN.index("Betrag zahlbar")] == 2300.0
     assert r1[SPALTEN.index("Ampel")] == "rot"
@@ -59,7 +59,7 @@ def test_export_zwei_bereiche(tmp_path):
     # Detailblatt freigegeben: R-1002
     ws2 = wb["Freigegeben"]
     alle2 = [[c.value for c in row] for row in ws2.iter_rows()]
-    assert any(row[0] == "R-1002" for row in alle2)
+    assert any(row[1] == "R-1002" for row in alle2)
 
 
 def test_abzugrenzen_blatt(tmp_path):
@@ -69,7 +69,7 @@ def test_abzugrenzen_blatt(tmp_path):
     ws = load_workbook(out)["Abzugrenzen"]
     alle = [[c.value for c in row] for row in ws.iter_rows()]
     assert ABGRENZEN_SPALTEN in alle
-    r1 = next(row for row in alle if row[0] == "R-1001")
+    r1 = next(row for row in alle if row[1] == "R-1001")
     assert r1[ABGRENZEN_SPALTEN.index("Betrag Insolvenzforderung")] == 800.0
     warum = r1[ABGRENZEN_SPALTEN.index("Warum Insolvenzforderung")]
     assert "8 von 31" in warum and "09.10.2026" in warum

@@ -48,6 +48,8 @@ Gib NUR ein JSON-Array zurueck, ein Objekt pro Seite, in Seitenreihenfolge:
 [
   {
     "seite": 1,
+    "dokument_typ": "rechnung" | "gutschrift" | "mahnung" | "sonstiges",
+    "gutschrift_bezug": "Rechnungsnummer/Zeitraum, auf den sich die Gutschrift bezieht" oder null,
     "neue_rechnung_beginnt": true/false,
     "rechnungsnummer": "..." oder null,
     "rechnungsdatum": "JJJJ-MM-TT" oder null,
@@ -185,7 +187,7 @@ def extract_file(path, vision_fn=None, client=None):
         f = akt["felder"]
         for k in ("rechnungsnummer", "rechnungsdatum", "leistungsdatum_text",
                   "leistungs_start", "leistungs_ende", "gesamtbetrag", "nettobetrag", "mwst", "abgegrenzter_betrag",
-                  "leistungsdaten_kandidaten"):
+                  "leistungsdaten_kandidaten", "dokument_typ", "gutschrift_bezug"):
             if daten.get(k) is not None and f.get(k) is None:
                 f[k] = daten[k]
         if isinstance(daten.get("leistungspositionen"), list):
@@ -212,7 +214,7 @@ def extract_file(path, vision_fn=None, client=None):
             "seitenanzahl": gesamt,
             **{k: f.get(k) for k in ("rechnungsnummer", "rechnungsdatum", "leistungsdatum_text",
                                     "leistungs_start", "leistungs_ende", "gesamtbetrag", "nettobetrag", "mwst",
-                                    "abgegrenzter_betrag", "leistungspositionen")},
+                                    "abgegrenzter_betrag", "leistungspositionen", "dokument_typ", "gutschrift_bezug")},
             "widerspruch": g["widerspruch"],
             "unsicher": g["unsicher"],
             "anmerkung": anm,

@@ -110,6 +110,7 @@ def pruefe_rechnung(projekt, f):
     betrag = betrag or 0.0
     # Positionen mit Datum+Betrag -> positionsgenaue Abgrenzung (nicht pro-rata!)
     positionen = pruefung.parse_positionen(f.get("leistungspositionen"))
+    ist_gutschrift = 1 if str(f.get("dokument_typ") or "").lower() == "gutschrift" else 0
     if positionen:
         ab = pruefung.abgrenzung_positionen(positionen, betrag, st, start, ende)
         pos_datum = [p for p in positionen if p.get("datum")]
@@ -128,6 +129,10 @@ def pruefe_rechnung(projekt, f):
         ab = {"n_gesamt": None, "n_pre": None, "n_im_zeitraum": None,
               "betrag_insolvenzforderung": None, "betrag_zahhlbar": None}
         farbe = pruefung.ampel(start, ende, st, heute, unsicher)
+    if ist_gutschrift and ab.get("betrag_insolvenzforderung") is not None:
+        # Gutschrift: negativ buchen — vor Stichtag mindert nur Insolvenzforderungen,
+        # ab Stichtag nur zahlbare Beträge (Verrechnung nur im selben Zeitraum)
+        ab = pruefung.gutschrift_abgrenzung(ab)
     hinweis = f.get("anmerkung") or ""
     if start is None:
         hinweis = "Kein Leistungsdatum im Dokument gefunden — Prüffall. " + hinweis
@@ -141,10 +146,14 @@ def pruefe_rechnung(projekt, f):
     if f.get("widerspruch"):
         hinweis = (hinweis + " " if hinweis else "") + f"Widerspruch: {f['widerspruch']}"
     hinweis = hinweis[:200]
+    if ist_gutschrift:
+        hinweis = ("Gutschrift — Verrechnung nur mit Belegen desselben Zeitraums: Anteil vor Stichtag "
+                   "mindert nur Insolvenzforderungen, Anteil ab Stichtag nur zahlbare Beträge. " + hinweis).strip()
     anm = pruefung.anmerkung(farbe, hinweis, st, start=start, ende=ende,
                              ab=ab if (start and ende) or positionen else None)
     return {
         "positionen_json": json.dumps(positionen, ensure_ascii=False, default=str) if positionen else None,
+        "ist_gutschrift": ist_gutschrift,
         "seitenanzahl": f.get("seitenanzahl"),
         "rechnungsnummer": f.get("rechnungsnummer"),
         "rechnungsdatum": f.get("rechnungsdatum"),
@@ -264,7 +273,8 @@ def zahllauf_detail(request: Request, zid: int, auth=Depends(check_auth)):
     projekt = db.get_projekt(z["projekt_id"])
     rechnungen = db.list_rechnungen(zid)
     for r in rechnungen:
-        r["netto_eff"] = pruefung.netto_eff(r)
+        r["netto_eff"] = pruefung.eff_netto(r)
+        r["brutto_eff"] = pruefung.eff_betrag(r)
     uebersicht = {"rot": [], "gelb": [], "gruen": [], "in_verarbeitung": []}
     for r in rechnungen:
         key = r.get("ampel") or ("in_verarbeitung" if r.get("status") == "in_verarbeitung" else "gelb")
@@ -274,9 +284,9 @@ def zahllauf_detail(request: Request, zid: int, auth=Depends(check_auth)):
         return round(sum((r.get(attr) or 0) for r in liste), 2)
 
     def _sum_netto(liste):
-        return round(sum(pruefung.netto_eff(r) for r in liste), 2)
+        return round(sum(pruefung.eff_netto(r) for r in liste), 2)
 
-    summen = {f: {"anzahl": len(l), "gesamt": _sum(l, "gesamtbetrag"),
+    summen = {f: {"anzahl": len(l), "gesamt": round(sum(pruefung.eff_betrag(r) for r in l), 2),
                   "insolvenz": _sum(l, "betrag_insolvenzforderung"),
                   "netto": _sum_netto(l)}
               for f, l in uebersicht.items()}
@@ -401,7 +411,8 @@ def dateien(request: Request, zid: int, ampel: str = "alle", rid: int | None = N
         ampel = "alle"
     selected = db.get_rechnung(rid) if rid else (gefiltert[0] if gefiltert else None)
     if selected is not None:
-        selected["netto_eff"] = pruefung.netto_eff(selected)
+        selected["netto_eff"] = pruefung.eff_netto(selected)
+        selected["brutto_eff"] = pruefung.eff_betrag(selected)
     in_arbeit = counts.get("in_verarbeitung", 0) > 0
     return templates.TemplateResponse(request, "dateien.html", {
         "request": request, "projekt": projekt, "zahllauf": z,
@@ -644,10 +655,10 @@ def _zahllauf_summen(recs):
     out = {"anzahl": len(recs), "brutto": s("gesamtbetrag"), "netto": netto()}
     for f in ("rot", "gelb", "gruen"):
         pred = (lambda f: lambda r: r.get("ampel") == f)(f)
-        out[f] = s("gesamtbetrag", pred)
+        out[f] = round(sum(pruefung.eff_betrag(r) for r in recs if pred(r)), 2)
         out[f + "_netto"] = netto(pred)
     frei = (lambda r: r.get("status") == "freigegeben")
-    out["frei_brutto"] = s("gesamtbetrag", frei)
+    out["frei_brutto"] = round(sum(pruefung.eff_betrag(r) for r in recs if frei(r)), 2)
     out["frei_netto"] = netto(frei)
     out["offen"] = sum(1 for r in recs if r.get("status") in UNGEPRUEFTE_STATUS)
     return out
@@ -659,9 +670,9 @@ def fortschritt(rechnungen):
     frei = [r for r in rechnungen if r.get("status") == "freigegeben"]
     return {
         "gesamt": gesamt, "freigegeben": len(frei),
-        "summe_gesamt": round(sum(r.get("gesamtbetrag") or 0 for r in rechnungen), 2),
-        "summe_freigegeben": round(sum(r.get("gesamtbetrag") or 0 for r in frei), 2),
-        "summe_nicht_freigegeben": round(sum(r.get("gesamtbetrag") or 0 for r in rechnungen if r.get("status") != "freigegeben"), 2),
+        "summe_gesamt": round(sum(pruefung.eff_betrag(r) for r in rechnungen), 2),
+        "summe_freigegeben": round(sum(pruefung.eff_betrag(r) for r in frei), 2),
+        "summe_nicht_freigegeben": round(sum(pruefung.eff_betrag(r) for r in rechnungen if r.get("status") != "freigegeben"), 2),
     }
 
 

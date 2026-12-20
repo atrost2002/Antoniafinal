@@ -316,6 +316,27 @@ def netto_eff(r):
     return g or 0
 
 
+def eff_betrag(r):
+    """Brutto mit Vorzeichen: Gutschriften zählen negativ (Verrechnung im selben Zeitraum)."""
+    g = r.get("gesamtbetrag") or 0
+    return -g if r.get("ist_gutschrift") else g
+
+
+def eff_netto(r):
+    """Netto mit Vorzeichen (Gutschrift negativ)."""
+    return -netto_eff(r) if r.get("ist_gutschrift") else netto_eff(r)
+
+
+def gutschrift_abgrenzung(ab):
+    """Gutschrift: Beträge werden negativ gebucht — Anteil vor Stichtag mindert NUR
+    Insolvenzforderungen, Anteil ab Stichtag mindert NUR zahlbare Beträge."""
+    return {
+        **ab,
+        "betrag_insolvenzforderung": -round(ab["betrag_insolvenzforderung"] or 0, 2),
+        "betrag_zahhlbar": -round(ab["betrag_zahhlbar"] or 0, 2),
+    }
+
+
 def anmerkung(farbe, hinweis, stichtag_, start=None, ende=None, ab=None):
     """Kurze, regelbasierte Anmerkung (max. ~2 Sätze)."""
     h = (hinweis or "").strip()
