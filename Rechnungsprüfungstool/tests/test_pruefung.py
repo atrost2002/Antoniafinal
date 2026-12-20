@@ -153,3 +153,18 @@ def test_abgrenzung_ganzjaehriger_zeitraum():
     assert ab["betrag_zahhlbar"] == round(1000.0 - ab["betrag_insolvenzforderung"], 2)
     # gemischter Zeitraum -> rot (mit Abgrenzungsvorschlag)
     assert ampel(_date(2026, 1, 1), _date(2026, 12, 31), _date(2026, 10, 9), _date(2026, 12, 31)) == "rot"
+
+
+def test_stichtag_selbst_ist_freigegeben_nur_davor_insolvenz():
+    # Leistung NUR am Stichtag (09.10.2026): gruen, volle Zahlung, 0 Tage Insolvenzforderung
+    ab = abgrenzung(310.0, _date(2026, 10, 9), _date(2026, 10, 9), _date(2026, 10, 9))
+    assert ab["n_gesamt"] == 1 and ab["n_pre"] == 0
+    assert ab["betrag_insolvenzforderung"] == 0.0 and ab["betrag_zahhlbar"] == 310.0
+    assert ampel(_date(2026, 10, 9), _date(2026, 10, 9), _date(2026, 10, 9), _date(2026, 12, 20)) == "gruen"
+    # gemischt 01.10.-31.10., Stichtag 09.10.: 8 Tage VOR Stichtag (01.-08.10.) = Insolvenzforderung,
+    # der Stichtag selbst (09.10.) zaehlt NICHT dazu -> zahlbar
+    ab2 = abgrenzung(3100.0, _date(2026, 10, 1), _date(2026, 10, 31), _date(2026, 10, 9))
+    assert ab2["n_pre"] == 8 and ab2["n_im_zeitraum"] == 23
+    assert ab2["betrag_insolvenzforderung"] == 800.0 and ab2["betrag_zahhlbar"] == 2300.0
+    # Leistung nur VOR dem Stichtag: komplett rot
+    assert ampel(_date(2026, 10, 1), _date(2026, 10, 8), _date(2026, 10, 9), _date(2026, 12, 20)) == "rot"
