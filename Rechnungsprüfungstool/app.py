@@ -57,13 +57,7 @@ def pruefe_rechnung(projekt, f):
     start = ende = None
     # Leistungszeitraum aus Text — reine Bestell-/Auftrags-Segmente ignorieren
     # ("Bestellung 02.10.2026; Lieferung 18.10.2026" -> nur Lieferung zaehlt)
-    leis = []
-    for seg in pruefung.segmente(f.get("leistungsdatum_text")):
-        if pruefung.ist_bestellkontext(seg) or pruefung.ist_kein_leistungskontext(seg):
-            continue
-        p = pruefung.parse_leistungszeitraum(seg, f.get("rechnungsdatum"), heute)
-        if p:
-            leis.append(p)
+    leis = pruefung.leistungsdaten_aus_text(f.get("leistungsdatum_text"))
     if f.get("leistungs_start") and f.get("leistungs_ende"):
         try:
             leis.append((date.fromisoformat(f["leistungs_start"]),
@@ -87,11 +81,10 @@ def pruefe_rechnung(projekt, f):
     def _kandidaten_aus(text):
         out = []
         for seg in pruefung.segmente(text):
-            if pruefung.ist_bestellkontext(seg) or pruefung.ist_kein_leistungskontext(seg):
-                continue
             if betrag_seg.search(seg):
-                continue
-            out.extend(pruefung.alle_daten_in_text(seg))
+                continue  # Position mit Betrag -> positionsgenaue Abgrenzung
+            # kontextsensitiv pro Datum (Verladung ignorieren, Entladung zaehlt)
+            out.extend(pruefung.leistungsdaten_aus_text(seg))
         return out
 
     kandidaten = []

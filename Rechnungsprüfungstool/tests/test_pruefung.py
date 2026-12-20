@@ -260,3 +260,15 @@ def test_anzahl_positionen_nicht_mit_resttagen_vermischen():
     ab2 = abgrenzung_positionen(pos2, 310.0, st, _date(2026, 10, 1), _date(2026, 10, 31))
     assert ab2["n_gesamt"] == 1 and ab2["n_pre"] == 1
     assert ab2["betrag_insolvenzforderung"] == 80.0
+
+
+def test_verladung_ignoriert_entladung_zaehlt_pro_datum():
+    from pruefung import leistungsdaten_aus_text
+    # Verladung vor Stichtag, Entladung danach — nur Entladung zählt
+    res = leistungsdaten_aus_text("Frachtbrief: Verladung 08.10.2026, Entladung 20.10.2026")
+    assert res == [(_date(2026, 10, 20), _date(2026, 10, 20))]
+    # umgekehrt: Entladung am Stichtag, Verladung davor
+    res2 = leistungsdaten_aus_text("Verladung 08.10.2026, Entladung 09.10.2026")
+    assert res2 == [(_date(2026, 10, 9), _date(2026, 10, 9))]
+    # nur Verladung -> kein Leistungsdatum
+    assert leistungsdaten_aus_text("Verladung 08.10.2026") == []

@@ -388,3 +388,15 @@ def test_scan_bild_route_und_fallback_markierung(tmp_path):
     shutil.copy(str(p), os.path.join(appmod.UPLOAD_DIR, str(zid), "scan.pdf"))
     resp = client.get(f"/rechnung/{rid}/bild", auth=AUTH)
     assert resp.status_code == 200 and resp.headers["content-type"] == "image/png" and len(resp.content) > 1000
+
+
+def test_entladung_nach_stichtag_ganze_rechnung_zahlbar():
+    import app as appmod
+    projekt = {"datum_antragsstellung": "2026-10-09", "datum_eroeffnung": None}
+    # wie Testrechnung_09: Verladung 08.10. (vor Stichtag, irrelevant), Entladung 20.10. (nach Stichtag)
+    f = {"leistungsdatum_text": "Frachtbrief: Verladung 08.10.2026, Entladung 20.10.2026",
+         "gesamtbetrag": 1225.70, "rechnungsdatum": "2026-10-12", "anmerkung": ""}
+    erg = appmod.pruefe_rechnung(projekt, f)
+    assert erg["leistungs_start"] == "2026-10-20", erg
+    assert erg["ampel"] == "gruen" and erg["betrag_insolvenzforderung"] in (0.0, None)
+    assert erg["betrag_zahhlbar"] == 1225.70

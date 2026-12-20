@@ -98,8 +98,8 @@ def alle_daten_in_text(text):
 BESTELL_RE = re.compile(r"bestell|auftragsdatum|datum der bestellung|bestellt am", re.I)
 LIEFER_RE = re.compile(r"liefer|leistung|wareneingang|lieferschein|stichtag|rechnungsdatum.*(entspricht|gleich)", re.I)
 # Verlade/Anlieferung/Bereitstellung ist KEINE erbrachte Leistung — nur Wareneingang/Verbrauch/Montage zählt
-NICHT_LEISTUNG_RE = re.compile(r"anlieferung|verladen|bereitstellung|abholung|transport", re.I)
-Echte_LEISTUNG_RE = re.compile(r"wareneingang|eingang|verbrauch|montage|installation|leistung erbracht|erbracht", re.I)
+NICHT_LEISTUNG_RE = re.compile(r"anliefer|verlad|bereitstellung|abholung|transport", re.I)
+Echte_LEISTUNG_RE = re.compile(r"wareneingang|eingang|verbrauch|montage|installation|entladung|leistung erbracht|erbracht", re.I)
 
 
 def ist_kein_leistungskontext(seg):
@@ -119,16 +119,45 @@ def ist_bestellkontext(seg):
     return bool(BESTELL_RE.search(seg)) and not LIEFER_RE.search(seg)
 
 
-def leistungsdaten_aus_text(text):
-    """Datumsangaben als (start, ende), aber reine Bestell-/Auftragsdaten ignorieren.
+def _datum_kontext_ok(seg, m):
+    """Zerlegt das Segment an Trennern (, ; :) und prueft den Teil, in dem das Datum
+    steht: Bestellkontext oder reine Anlieferung/Verladung (ohne Entladung/Wareneingang)
+    -> Datum ignorieren. 'Verladung 08.10.2026, Entladung 20.10.2026' -> nur 20.10.;
+    '02.10.2026 (Bestelldatum ...)' -> ignoriert."""
+    start = 0
+    for t in re.finditer(r"[,;:]", seg[:m.start()]):
+        start = t.end()
+    end = len(seg)
+    mt = re.search(r"[,;:]", seg[m.end():])
+    if mt:
+        end = m.end() + mt.start()
+    teil = seg[start:end]
+    if ist_bestellkontext(teil) or ist_kein_leistungskontext(teil):
+        return False
+    return True
 
-    'Bestellung 02.10.2026; Lieferung 18.10.2026' -> nur (18.10., 18.10.).
-    """
+
+def leistungsdaten_aus_text(text):
+    """Datumsangaben als (start, ende) — pro Datum kontextsensitiv:
+    'Bestellung 02.10.2026; Lieferung 18.10.2026' -> nur 18.10.;
+    'Verladung 08.10.2026, Entladung 20.10.2026' -> nur 20.10. (Entladung ist Leistung,
+    Verladung nur Anlieferung)."""
+    if not text:
+        return []
     out = []
-    for seg in segmente(text):
-        if ist_bestellkontext(seg) or ist_kein_leistungskontext(seg):
-            continue
-        out.extend(alle_daten_in_text(seg))
+    for seg in segmente(str(text)):
+        if not ist_bestellkontext(seg) and not ist_kein_leistungskontext(seg):
+            p = parse_leistungszeitraum(seg)
+            # nur echte Zeitraeume (start != ende); Einzeldaten laufen unten ueber
+            # den kontextsensitiven DATUM-Loop (Fenster ums Datum)
+            if p and p[0] != p[1]:
+                out.append(p)
+        for m in re.finditer(DATUM, seg):
+            if not _datum_kontext_ok(seg, m):
+                continue
+            d = _d(m.group(1), m.group(2), m.group(3))
+            if (d, d) not in out:
+                out.append((d, d))
     seen, res = set(), []
     for d in out:
         if d not in seen:
