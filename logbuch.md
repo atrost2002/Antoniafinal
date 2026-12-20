@@ -1,7 +1,7 @@
 # Logbuch — Session cd94c1a3-d7e8-4dd6-5bc4-d15c7e2b7603
 
 Vollständiger Chatverlauf der Vibe-Session (Rechnungsprüfungstool, Hackathon-Projekt), exportiert aus dem Session-Journal.
-Einträge: 724
+Einträge: 730
 
 ---
 
@@ -4729,4 +4729,70 @@ Keine Überlappungen mehr, nur noch Leistungsdaten markiert. Jetzt committen, pu
 **Tool-Aufruf:** `file_system.bash` — Journal seq 9469
 ```
 {"command": "cd /workspaces/Antoniafinal && git add -A && git commit -q -m \"fix: Rechnungsdatum nur als Leistungsdatum bei explizitem 'entspricht'-Zusatz; Bestelldatum ist kein Lieferdatum (Prompt); PDF-Markierung nur Leistungsdaten (Rechnungsdatum nur wenn = Leistungsdatum, 'zahlbar bis' nicht) ohne Doppel-/Überlapp-Markierungen; deutsche Formate überall (TT.MM.JJJJ, 1.234,56 €) in UI + Excel; J …[gekürzt]
+```
+
+## Assistent (Vibe) — 2026-12-20 17:03:22
+
+Alle Punkte umgesetzt, live geprüft und gepusht (Commits `f684e1b` + `8dcd1ac`, 29/29 Tests grün):
+
+1. **Rechnungsdatum ≠ Leistungsdatum:** Nur noch wenn explizit „Lieferdatum entspricht Rechnungsdatum" o. ä. auf der Rechnung steht — sonst wird es ignoriert (Rechnung landet als Prüffall/gelb, bis ein echtes Leistungsdatum gefunden wird). Im KI-Prompt verschärft + als Logik in der Prüfung hart kodiert.
+
+2. **Ganzjähriger Zeitraum logisch abgegrenzt:** 01.01.–31.12.2026 bei Antrag 09.10.2026 → taggenau 281 von 365 Tagen vor Stichtag = Insolvenzforderung, Rest zahlbar; Ampel rot mit Abgrenzungsvorschlag (getestet).
+
+3. **Bestelldatum ist kein Lieferdatum:** Explizit im Prompt verboten — nur Lieferdatum/Lieferscheindatum/Wareneingang/Stempel zählen.
+
+4. **Markierungen:** Es werden nur noch das Leistungsdatum/der -zeitraum (inkl. Label) markiert — „zahlbar bis", Rechnungsdatum (außer bei „entspricht") und Bestelldaten nicht mehr. Überlappende/doppelte Markierungen werden zu einer zusammengefasst — live geprüft: 0 Überlappungen auf allen getesteten PDFs. Originaldateien bleiben unberührt.
+
+5. **Deutsche Formate überall:** Daten als `09.10.2026`, Beträge als `44.259,62 €` — in der gesamten Website (inkl. Projekt-/Zahllauf-Übersichten) und im Excel-Export. Live verifiziert auf `/zahllauf/2`.
+
+Logbuch (jetzt 724 Einträge) und Terminal-Verlauf (Stand 17:03:07) sind final mitgepusht, Arbeitsbaum clean.
+
+## Nutzer — (Journal seq 9498)
+
+kannst du automatisch einfügen, wenn ich eine rechnung freigegeben habe oder allgemein bearbeitet habe, dass dann automatisch zur nächsten rechnung gesprungen wird und diese angezeigt wird?
+
+## Assistent (Vibe) — 2026-12-20 17:21:40
+
+Ja — ich baue ein „automatisch zur nächsten Rechnung springen" nach jedem Freigeben/Nicht-freigeben/Abzugrenzen/Korrigieren. Dabei wird zuerst die nächste **ungeprüfte** Rechnung angesteuert, sonst die nächste in der Liste:
+
+**Tool-Aufruf:** `file_system.bash` — Journal seq 9518
+```
+{"command": "cd /workspaces/Antoniafinal/Rechnungsprüfungstool && python3 - <<'EOF'\nc = open(\"app.py\").read()\nalt = 'return RedirectResponse(f\"/zahllauf/{r[\\'zahllauf_id\\']}/dateien\", status_code=303)'\nn = c.count(alt)\nc = c.replace(alt, \"return _redirect_naechste_rechnung(r)\")\nopen(\"app.py\", \"w\").write(c)\nprint(\"ersetzt:\", n)\nEOF\ngrep -n \"_redirect_naechste_rechnung(r)\" ap …[gekürzt]
+```
+
+## Assistent (Vibe) — 2026-12-20 17:22:39
+
+4 Routen umgestellt. Jetzt ein Test dafür:
+
+**Tool-Aufruf:** `file_system.bash` — Journal seq 9532
+```
+{"command": "cd /workspaces/Antoniafinal/Rechnungsprüfungstool && sed -n '1,60p' tests/test_app.py", "timeout_seconds": 120}
+```
+
+**Tool-Aufruf:** `file_system.bash` — Journal seq 9546
+```
+{"command": "cd /workspaces/Antoniafinal/Rechnungsprüfungstool && cat >> tests/test_app.py <<'EOF'\n\n\ndef test_freigeben_springt_zur_naechsten_ungeprueften(monkeypatch):\n    monkeypatch.setattr(\"app.extract_file\", fake_extract)\n    pid = db.create_projekt(\"Auto-Weiter\", \"2026-10-09\")\n    zid = db.create_zahllauf(pid, \"ZL Auto\", \"einzelne_pdfs\")\n    r1 = db.insert_rechnung(zid, \"a. …[gekürzt]
+```
+
+## Assistent (Vibe) — 2026-12-20 17:23:43
+
+30/30 grün. Server neu starten und live testen:
+
+**Tool-Aufruf:** `file_system.bash` — Journal seq 9560
+```
+{"command": "pkill -f \"uvicorn app:app\" 2>/dev/null; sleep 2; echo ok", "timeout_seconds": 120}
+```
+
+**Tool-Aufruf:** `file_system.bash` — Journal seq 9594
+```
+{"command": "sleep 5; python3 - <<'EOF'\nimport urllib.request, base64\nauth = base64.b64encode(b\"berater:vibe-test-2026\").decode()\ndef req(url, data=None):\n    r = urllib.request.Request(url, data=data, headers={\"Authorization\": f\"Basic {auth}\"})\n    class NoRedirect(urllib.request.HTTPRedirectHandler):\n        def redirect_request(self, *a, **k): return None\n    op = urllib.request.bu …[gekürzt]
+```
+
+## Assistent (Vibe) — 2026-12-20 17:24:45
+
+Live funktioniert (303 → `?rid=16`, nächste ungeprüfte). Dabei habe ich Test-r10 auf „freigegeben" gesetzt — setze ich sofort zurück:
+
+**Tool-Aufruf:** `file_system.bash` — Journal seq 9608
+```
+{"command": "python3 -c \"\nimport sqlite3\nc = sqlite3.connect('/workspaces/Antoniafinal/Rechnungsprüfungstool/live.db')\nc.execute(\\\"UPDATE rechnung SET status='offen', reviewed_am=NULL, korrektur_json=NULL WHERE id=10\\\")\nc.commit()\nprint('r10 status:', c.execute('SELECT status FROM rechnung WHERE id=10').fetchone()[0])\n\" && cd /workspaces/Antoniafinal && git add -A && git commit -q -m \ …[gekürzt]
 ```
