@@ -1,7 +1,9 @@
 {% extends "base.html" %}
 {% block content %}
 <h1>{{ projekt.name }}</h1>
-<p class="meta">Antragsstellung: {{ projekt.datum_antragsstellung }} · Eröffnung: {{ projekt.datum_eroeffnung or "–" }}</p>
+<p class="meta">Stichtag (Beschluss vorläufiges Verfahren): {{ projekt.datum_antragsstellung }} ·
+   Stichtag (Beschluss eröffnetes Verfahren): {{ projekt.datum_eroeffnung or "–" }}<br>
+   Partner: <strong>{{ projekt.partner or "–" }}</strong> · Berater: <strong>{{ projekt.berater or "–" }}</strong></p>
 
 <h2>Zahlläufe</h2>
 {% if zahllaeufe %}
@@ -26,7 +28,7 @@
 
 <h2>Zahllauf anlegen</h2>
 <form method="post" action="/projekt/{{ projekt.id }}/zahllaeufe" class="form-karte">
-  <label>Name <input name="name" required placeholder="z. B. Zahllauf Oktober"></label>
+  <label>Datum des Zahllaufs <input type="date" name="name" required></label>
   <label>Typ <select name="typ">
     <option value="einzelne_pdfs">einzelne PDFs (1 Datei = 1 Rechnung inkl. Anhänge)</option>
     <option value="sammel_pdf">Sammel-PDF (wird automatisch gesplittet)</option>

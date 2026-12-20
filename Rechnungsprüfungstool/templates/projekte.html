@@ -1,6 +1,16 @@
 {% extends "base.html" %}
 {% block content %}
 <h1>Projekte</h1>
+
+<form method="get" action="/" class="filter-leiste form-karte" style="max-width:none; display:flex; gap:10px; flex-wrap:wrap; align-items:end;">
+  <label style="margin:0">Name <input name="q" value="{{ q }}" placeholder="Name…"></label>
+  <label style="margin:0">Datum <input type="date" name="datum" value="{{ datum }}"></label>
+  <label style="margin:0">Partner <input name="partner" value="{{ partner }}" placeholder="Partner…"></label>
+  <label style="margin:0">Berater <input name="berater" value="{{ berater }}" placeholder="Berater…"></label>
+  <button type="submit">Filtern</button>
+  <a class="btn" href="/">Zurücksetzen</a>
+</form>
+
 {% if projekte %}
 <div class="karten karten-gross">
   {% for p in projekte %}
@@ -8,15 +18,18 @@
     <h3>{{ p.name }}</h3>
     <p class="meta">Stichtag (Beschluss vorläufiges Verfahren): <strong>{{ p.datum_antragsstellung }}</strong><br>
        Stichtag (Beschluss eröffnetes Verfahren): <strong>{{ p.datum_eroeffnung or "–" }}</strong></p>
+    <p class="meta">Partner: <strong>{{ p.partner or "–" }}</strong> · Berater: <strong>{{ p.berater or "–" }}</strong></p>
     {% if p.zahllaeufe %}
     <div class="zl-vorschau">
       <p class="meta"><strong>Zahlläufe:</strong></p>
       {% for z in p.zahllaeufe %}
       <p class="meta">• <strong>{{ z.name }}</strong> — {{ z.s.anzahl }} Rechnungen ·
-        brutto {{ "%.2f"|format(z.s.brutto) }} € · netto {{ "%.2f"|format(z.s.netto) }} € ·
+        brutto {{ "%.2f"|format(z.s.brutto) }} € · netto {{ "%.2f"|format(z.s.netto) }} €</p>
+      <p class="ampel-zeile">
         <span class="ampel ampel-rot">rot {{ "%.2f"|format(z.s.rot) }} €</span>
         <span class="ampel ampel-gelb">gelb {{ "%.2f"|format(z.s.gelb) }} €</span>
-        <span class="ampel ampel-gruen">grün {{ "%.2f"|format(z.s.gruen) }} €</span></p>
+        <span class="ampel ampel-gruen">grün {{ "%.2f"|format(z.s.gruen) }} €</span>
+      </p>
       {% endfor %}
     </div>
     {% endif %}
@@ -24,7 +37,7 @@
   {% endfor %}
 </div>
 {% else %}
-<p>Noch keine Projekte angelegt.</p>
+<p>Keine Projekte für diesen Filter.</p>
 {% endif %}
 
 <h2>Projekt anlegen</h2>
@@ -32,6 +45,8 @@
   <label>Name <input name="name" required placeholder="z. B. Insolvenz Müller GmbH"></label>
   <label>Stichtag (Beschluss vorläufiges Verfahren) <input type="date" name="antrag" required></label>
   <label>Stichtag (Beschluss eröffnetes Verfahren) (optional) <input type="date" name="eroeffnung"></label>
+  <label>Partner (verantwortet das Projekt) <input name="partner" required placeholder="Name Partner"></label>
+  <label>Berater (führt die Zahlläufe durch) <input name="berater" required placeholder="Name Berater"></label>
   <button type="submit">Anlegen &amp; öffnen</button>
 </form>
 {% endblock %}

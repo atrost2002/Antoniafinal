@@ -54,6 +54,11 @@ def _migriere(path=None):
         spalten = {r[1] for r in c.execute("PRAGMA table_info(rechnung)").fetchall()}
         if "datei_hash" not in spalten:
             c.execute("ALTER TABLE rechnung ADD COLUMN datei_hash TEXT")
+        p_spalten = {r[1] for r in c.execute("PRAGMA table_info(projekt)").fetchall()}
+        if "partner" not in p_spalten:
+            c.execute("ALTER TABLE projekt ADD COLUMN partner TEXT")
+        if "berater" not in p_spalten:
+            c.execute("ALTER TABLE projekt ADD COLUMN berater TEXT")
 
 RECHNUNG_FELDER = [
     "seitenanzahl", "rechnungsnummer", "rechnungsdatum", "leistungsdatum_text",
@@ -86,11 +91,11 @@ def _one(c, sql, args=()):
     return dict(row) if row else None
 
 
-def create_projekt(name, antrag, eroeffnung=None, path=None):
+def create_projekt(name, antrag, eroeffnung=None, partner=None, berater=None, path=None):
     with _conn(path) as c:
         return c.execute(
-            "INSERT INTO projekt(name, datum_antragsstellung, datum_eroeffnung) VALUES(?,?,?)",
-            (name, antrag, eroeffnung),
+            "INSERT INTO projekt(name, datum_antragsstellung, datum_eroeffnung, partner, berater) VALUES(?,?,?,?,?)",
+            (name, antrag, eroeffnung, partner, berater),
         ).lastrowid
 
 

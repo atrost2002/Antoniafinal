@@ -37,8 +37,7 @@ def test_kompletter_durchlauf(monkeypatch):
     r = client.get("/", auth=AUTH)
     assert r.status_code == 200 and "Projekt" in r.text
 
-    r = client.post("/projekte", data={"name": "Insolvenz Müller GmbH",
-                                       "antrag": "2026-10-09", "eroeffnung": ""},
+    r = client.post("/projekte", data={"name": "Insolvenz Müller GmbH", "antrag": "2026-10-09", "eroeffnung": "", "partner": "P1", "berater": "B1"},
                     auth=AUTH, follow_redirects=False)
     assert r.status_code in (302, 303)
     pid = db.list_projekte()[0]["id"]
@@ -117,3 +116,14 @@ def test_kompletter_durchlauf(monkeypatch):
     assert r.status_code == 200
     assert "spreadsheetml" in r.headers["content-type"]
     assert len(r.content) > 1000
+
+
+def test_projekt_filter():
+    r = client.get("/?q=Müller", auth=AUTH)
+    assert r.status_code == 200 and "Insolvenz Müller GmbH" in r.text
+    r = client.get("/?q=NichtVorhanden", auth=AUTH)
+    assert r.status_code == 200 and "Keine Projekte" in r.text
+    r = client.get("/?berater=B1", auth=AUTH)
+    assert "Insolvenz Müller GmbH" in r.text
+    r = client.get("/?datum=2026-10-09", auth=AUTH)
+    assert "Insolvenz Müller GmbH" in r.text

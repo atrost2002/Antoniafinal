@@ -97,8 +97,17 @@ def pruefe_rechnung(projekt, f):
 
 
 @app.get("/", response_class=HTMLResponse)
-def projektliste(request: Request, auth=Depends(check_auth)):
+def projektliste(request: Request, q: str = "", datum: str = "", partner: str = "", berater: str = "",
+                auth=Depends(check_auth)):
     projekte = db.list_projekte()
+    if q:
+        projekte = [p for p in projekte if q.lower() in (p["name"] or "").lower()]
+    if datum:
+        projekte = [p for p in projekte if datum in (p.get("datum_antragsstellung") or "", p.get("datum_eroeffnung") or "")]
+    if partner:
+        projekte = [p for p in projekte if partner.lower() in (p.get("partner") or "").lower()]
+    if berater:
+        projekte = [p for p in projekte if berater.lower() in (p.get("berater") or "").lower()]
     for p in projekte:
         p["zahllaeufe"] = []
         for z in db.list_zahllaeufe(p["id"]):
@@ -106,13 +115,15 @@ def projektliste(request: Request, auth=Depends(check_auth)):
                 "id": z["id"], "name": z["name"], "s": _zahllauf_summen(db.list_rechnungen(z["id"])),
             })
     return templates.TemplateResponse(request, "projekte.html", {
-        "request": request, "projekte": projekte})
+        "request": request, "projekte": projekte, "q": q, "datum": datum,
+        "partner": partner, "berater": berater})
 
 
 @app.post("/projekte")
 def projekt_anlegen(name: str = Form(...), antrag: str = Form(...),
-                     eroeffnung: str = Form(""), auth=Depends(check_auth)):
-    pid = db.create_projekt(name, antrag, eroeffnung or None)
+                     eroeffnung: str = Form(""), partner: str = Form(""), berater: str = Form(""),
+                     auth=Depends(check_auth)):
+    pid = db.create_projekt(name, antrag, eroeffnung or None, partner=partner, berater=berater)
     return RedirectResponse(f"/projekt/{pid}", status_code=303)
 
 
@@ -184,9 +195,11 @@ def _verarbeite_eine_datei(zid, projekt, dateiname, rid):
             if dup:
                 felder["ampel"] = "gelb"
                 felder["status"] = "manuelle_pruefung"
+                status_txt = {"freigegeben": "damals FREIGEGEBEN", "nicht_freigegeben": "damals NICHT FREIGEGEBEN",
+                              "abzugrenzen": "damals ABZUGRENZEN"}.get(dup.get("status"), f"damals Status '{dup.get('status')}'")
                 felder["ki_anmerkung"] = (
-                    f"Duplikat: bereits hochgeladen am {dup['upload_am']} in Zahllauf "
-                    f"'{dup['zahllauf_name']}' ({dup['dateiname']}). " + (felder["ki_anmerkung"] or "")).strip()
+                    f"DUPLIKAT: Beleg war bereits am {dup['upload_am']} in Zahllauf "
+                    f"'{dup['zahllauf_name']}' ({dup['dateiname']}) — {status_txt}. " + (felder["ki_anmerkung"] or "")).strip()
             if i == 0:
                 db.update_rechnung_felder(rid, felder)
             else:
