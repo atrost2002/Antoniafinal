@@ -326,10 +326,19 @@ def dateien(request: Request, zid: int, ampel: str = "alle", rid: int | None = N
 AMPEL_FARBE = {"rot": (0.85, 0.1, 0.1), "gelb": (0.95, 0.75, 0.0), "gruen": (0.0, 0.6, 0.0)}
 
 
+import re as _re
+
+DATUM_RE = _re.compile(r"\b\d{1,2}\.\d{1,2}\.\d{2,4}\b")
+MONAT_RE = _re.compile(r"\b(Januar|Februar|März|Maerz|April|Mai|Juni|Juli|August|September|Oktober|November|Dezember)\s+\d{4}\b", _re.I)
+BETRAG_RE = _re.compile(r"\b\d[\d.,]*\s*(?:EUR|€)\b", _re.I)
+
+
 def markiere_pdf(src, dst, r):
-    """Markiert im PDF alle gefundenen Datums-/Leistungsangaben farbig nach Ampel."""
+    """Markiert im PDF ALLE Herkunftsangaben: Datumsangaben/Zeiträume in Ampel-Farbe,
+    Rechnungsnummer/Rechnungsdatum/Beträge zusätzlich blau."""
     import pymupdf
     farbe = AMPEL_FARBE.get(r.get("ampel") or "gelb", AMPEL_FARBE["gelb"])
+    blau = (0.1, 0.3, 0.9)
     suchbegriffe = set()
     for key in ("leistungsdatum_text", "rechnungsdatum", "leistungs_start", "leistungs_ende"):
         v = r.get(key)
@@ -339,14 +348,32 @@ def markiere_pdf(src, dst, r):
                 y, m, d = str(v).split("-")
                 suchbegriffe.add(f"{d}.{m}.{y}")
     for begriff in ("Leistungszeitraum", "Leistungsdatum", "Lieferdatum", "Zeitraum",
-                    "Wareneingang", "gem. Lieferschein", "lt. Lieferschein"):
+                    "Wareneingang", "gem. Lieferschein", "lt. Lieferschein", "Lieferschein"):
         suchbegriffe.add(begriff)
+    rechnungsnr = r.get("rechnungsnummer")
     doc = pymupdf.open(src)
     for page in doc:
-        for begriff in suchbegriffe:
+        text = page.get_text()
+        # alle Datumsangaben + Monatsangaben + Zeiträume -> Ampel-Farbe
+        treffer = [m.group(0) for m in DATUM_RE.finditer(text)]
+        treffer += [m.group(0) for m in MONAT_RE.finditer(text)]
+        treffer += sorted(suchbegriffe, key=len, reverse=True)
+        for begriff in treffer:
             for rect in page.search_for(begriff):
                 annot = page.add_highlight_annot(rect)
                 annot.set_colors(stroke=farbe)
+                annot.update()
+        # Rechnungsnummer, Rechnungsdatum, Beträge -> blau
+        blau_liste = []
+        if rechnungsnr:
+            blau_liste.append(str(rechnungsnr))
+        blau_liste += [m.group(0) for m in BETRAG_RE.finditer(text)]
+        for begriff in ("Rechnungsdatum", "Rechnungsnr", "Rechnung", "Nettobetrag", "MwSt", "Gesamtbetrag", "Brutto"):
+            blau_liste.append(begriff)
+        for begriff in blau_liste:
+            for rect in page.search_for(begriff):
+                annot = page.add_highlight_annot(rect)
+                annot.set_colors(stroke=blau)
                 annot.update()
     doc.save(dst, garbage=3, deflate=True)
     doc.close()
