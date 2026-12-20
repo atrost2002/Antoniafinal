@@ -192,8 +192,10 @@ def update_rechnung_felder(rid, felder, path=None):
         c.execute(f"UPDATE rechnung SET {','.join(sets)} WHERE id=?", args)
 
 
-def find_duplikat(projekt_id, datei_hash=None, rechnungsnummer=None, exclude_zahllauf_id=None, path=None):
-    """Gleiche Datei (Hash) oder gleiche Rechnungsnummer in einem anderen Zahllauf desselben Projekts."""
+def find_duplikat(projekt_id, datei_hash=None, rechnungsnummer=None, gesamtbetrag=None,
+                  leistungs_start=None, exclude_zahllauf_id=None, path=None):
+    """Duplikat in anderem Zahllauf: gleicher Datei-Hash ODER gleiche Rechnungsnummer
+    ODER (gleicher Betrag UND gleiches Leistungsstart) — fängt auch andere Scans."""
     with _conn(path) as c:
         q = ("SELECT r.*, z.name AS zahllauf_name, z.id AS zahllauf_id FROM rechnung r "
              "JOIN zahllauf z ON z.id = r.zahllauf_id WHERE z.projekt_id=?")
@@ -201,15 +203,17 @@ def find_duplikat(projekt_id, datei_hash=None, rechnungsnummer=None, exclude_zah
         if exclude_zahllauf_id is not None:
             q += " AND r.zahllauf_id<>?"
             args.append(exclude_zahllauf_id)
+        conds = []
         if datei_hash:
-            q += " AND r.datei_hash=?"
-            args.append(datei_hash)
-        elif rechnungsnummer:
-            q += " AND r.rechnungsnummer=?"
-            args.append(rechnungsnummer)
-        else:
+            conds.append("r.datei_hash=?"); args.append(datei_hash)
+        if rechnungsnummer:
+            conds.append("r.rechnungsnummer=?"); args.append(rechnungsnummer)
+        if gesamtbetrag is not None and leistungs_start:
+            conds.append("ROUND(r.gesamtbetrag,2)=ROUND(?,2) AND r.leistungs_start=?")
+            args += [gesamtbetrag, leistungs_start]
+        if not conds:
             return None
-        return _one(c, q + " ORDER BY r.id LIMIT 1", args)
+        return _one(c, q + " AND (" + " OR ".join(conds) + ") ORDER BY r.id LIMIT 1", args)
 
 
 def update_review(rid, status, korrektur=None, felder=None, path=None):

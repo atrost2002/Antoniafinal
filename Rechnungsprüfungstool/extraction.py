@@ -136,16 +136,25 @@ def extract_file(path, vision_fn=None, client=None):
     """Extrahiert aus einer Datei eine Liste von Rechnungs-Dicts (Sammel-PDF -> mehrere)."""
     bilder = _seiten_als_b64_bilder(path)
     gesamt = len(bilder)
-    prompt = EXTRAKTION_PROMPT.replace("{n}", str(gesamt))
-    try:
-        seiten_daten = _parse_json_antwort(_vision_call(prompt, bilder, vision_fn, client))
-        if not isinstance(seiten_daten, list):
-            seiten_daten = [seiten_daten]
-    except Exception as e:
-        seiten_daten = [{
-            "seite": i + 1, "neue_rechnung_beginnt": True, "unsicher": True,
-            "anmerkung": f"Manuelle Pruefung noetig: KI-Extraktion fehlgeschlagen ({type(e).__name__}).",
-        } for i in range(gesamt)]
+    # grosse PDFs in Seiten-Chargen splitten (max. 10 Seiten pro KI-Call)
+    seiten_daten = []
+    for start in range(0, gesamt, 10):
+        charge = bilder[start:start + 10]
+        prompt = EXTRAKTION_PROMPT.replace("{n}", str(len(charge))) + (
+            f"\n(Seiten {start + 1} bis {start + len(charge)} von {gesamt} des Dokuments)")
+        try:
+            daten = _parse_json_antwort(_vision_call(prompt, charge, vision_fn, client))
+            if not isinstance(daten, list):
+                daten = [daten]
+            for i, d in enumerate(daten):
+                if isinstance(d, dict):
+                    d.setdefault("seite", start + i + 1)
+            seiten_daten.extend(daten)
+        except Exception as e:
+            seiten_daten.extend({
+                "seite": start + i + 1, "neue_rechnung_beginnt": True, "unsicher": True,
+                "anmerkung": f"Manuelle Pruefung noetig: KI-Extraktion fehlgeschlagen ({type(e).__name__}).",
+            } for i in range(len(charge)))
 
     gruppen = []
     akt = None

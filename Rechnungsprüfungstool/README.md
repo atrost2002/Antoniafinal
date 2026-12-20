@@ -45,6 +45,15 @@ Stichtag = Eröffnungsdatum (falls gesetzt), sonst Antragsstellung. „Heute" is
 - **rot**: Leistungsdatum/-zeitraum vor dem Stichtag (ggf. gemischt) → Insolvenzforderung, nicht zahlen; bei gemischtem Zeitraum wird der Betrag taggenau abgegrenzt (z. B. Antrag 09.10.2026, „Oktober 2026" → 8/31 Tage = Insolvenzforderung)
 - **gelb**: nicht eindeutig zuordenbar (fehlende/widersprüchliche Angaben, Zukunft, KI unsicher) — mit konkretem KI-Hinweis
 
+## Bekannte Grenzen
+
+- KI-Extraktion bei reinen Bild-Scans: Datum nur per Vision; PDF-Markierung dann als farbige Notiz oben (kein Wort-Highlight); unsichere Fälle landen gelb zur manuellen Prüfung
+- Duplikat-Erkennung: Datei-Hash ODER Rechnungsnummer ODER (Betrag + Leistungsdatum) — gleiche Rechnung mit abweichender Nummer UND abweichendem Betrag fällt nicht auf
+- Ampel bezieht sich auf den jeweiligen Prüftag („heute“); Zukunftsdaten → gelb
+- Single-User: ein Passwort für alle, kein Mehrbenutzer-Zugriff
+- Große PDFs werden in Chargen à 10 Seiten an die KI gegeben
+- Markierungen werden nur in der Anzeige gerendert, nie in der Datei gespeichert; beim Upload werden vorhandene Annotationen entfernt
+
 ## Tests
 
 ```bash

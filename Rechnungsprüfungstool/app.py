@@ -250,6 +250,9 @@ def _verarbeite_eine_datei(zid, projekt, dateiname, rid):
             dup = db.find_duplikat(projekt["id"], datei_hash=datei_hash, exclude_zahllauf_id=zid)
             if not dup and f.get("rechnungsnummer"):
                 dup = db.find_duplikat(projekt["id"], rechnungsnummer=f["rechnungsnummer"], exclude_zahllauf_id=zid)
+            if not dup and f.get("gesamtbetrag") is not None and felder.get("leistungs_start"):
+                dup = db.find_duplikat(projekt["id"], gesamtbetrag=felder["gesamtbetrag"],
+                                       leistungs_start=felder["leistungs_start"], exclude_zahllauf_id=zid)
             if dup:
                 felder["ampel"] = "gelb"
                 felder["status"] = "manuelle_pruefung"
