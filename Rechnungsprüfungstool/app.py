@@ -295,6 +295,11 @@ async def upload(zid: int, files: list[UploadFile] = File(...), auth=Depends(che
         path = os.path.join(ziel_dir, uf.filename)
         with open(path, "wb") as f:
             shutil.copyfileobj(uf.file, f)
+        if path.lower().endswith(".pdf"):
+            try:
+                bereinige_pdf(path, path)  # alte Markierungen aus der Datei entfernen
+            except Exception:
+                pass
         rid = db.insert_rechnung(zid, uf.filename, {"status": "in_verarbeitung"})
         dateinamen.append((uf.filename, rid))
     verarbeite_upload(zid, dateinamen, z["projekt_id"])
@@ -335,9 +340,20 @@ MONAT_RE = _re.compile(r"\b(Januar|Februar|März|Maerz|April|Mai|Juni|Juli|Augus
 BETRAG_RE = _re.compile(r"\b\d[\d.,]*\s*(?:EUR|€)\b", _re.I)
 
 
-def markiere_pdf(src, dst, r):
-    """Markiert im PDF ALLE Herkunftsangaben: Datumsangaben/Zeiträume in Ampel-Farbe,
-    Rechnungsnummer/Rechnungsdatum/Beträge zusätzlich blau."""
+def bereinige_pdf(src, dst):
+    """Entfernt ALLE Annotationen/ Markierungen aus einem PDF (Original bleibt sauber)."""
+    import pymupdf
+    doc = pymupdf.open(src)
+    for page in doc:
+        for annot in list(page.annots() or []):
+            page.delete_annot(annot)
+    doc.save(dst, garbage=4, deflate=True)
+    doc.close()
+
+
+def markiere_pdf(src, r):
+    """Markiert im PDF alle Datumsangaben/Zeiträume in Ampel-Farbe.
+    Ergebnis nur im Speicher (Bytes) — wird NIE in der Datei gespeichert."""
     import pymupdf
     farbe = AMPEL_FARBE.get(r.get("ampel") or "gelb", AMPEL_FARBE["gelb"])
     suchbegriffe = set()
@@ -375,20 +391,21 @@ def markiere_pdf(src, dst, r):
         annot = page.add_freetext_annot(pymupdf.Rect(40, 30, 550, 55), label,
                                         fontsize=11, text_color=farbe)
         annot.update()
-    doc.save(dst, garbage=3, deflate=True)
-    doc.close()
+    return doc.tobytes()
 
 
 @app.get("/rechnung/{rid}/datei")
 def rechnung_datei(rid: int, auth=Depends(check_auth)):
+    import io
+    from fastapi.responses import StreamingResponse
     r = db.get_rechnung(rid)
     path = os.path.join(UPLOAD_DIR, str(r["zahllauf_id"]), r["dateiname"])
     ext = os.path.splitext(r["dateiname"])[1].lower()
     if ext == ".pdf":
-        markiert = path + ".markiert.pdf"
         try:
-            markiere_pdf(path, markiert, r)
-            path = markiert
+            pdf_bytes = markiere_pdf(path, r)  # nur im Speicher, nie gespeichert
+            return StreamingResponse(io.BytesIO(pdf_bytes), media_type="application/pdf",
+                                     headers={"Content-Disposition": f'inline; filename="{r["dateiname"]}"'})
         except Exception:
             pass  # Original ausliefern
     media = "application/pdf" if ext == ".pdf" else "image/*"
