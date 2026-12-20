@@ -60,7 +60,9 @@ def pruefe_rechnung(projekt, f):
             ende = date.fromisoformat(f["leistungs_ende"])
         except ValueError:
             start = ende = None
-    unsicher = bool(f.get("unsicher")) or start is None or ende is None
+    # Unsicher nur wenn gar kein Leistungsdatum gefunden ODER Widerspruch;
+    # wenn ein Datum gefunden wurde, wird es konsequent nach Zeitraum bewertet (gruen/rot).
+    unsicher = (start is None or ende is None) or bool(f.get("widerspruch"))
     betrag = f.get("gesamtbetrag") or 0.0
     if start and ende:
         ab = pruefung.abgrenzung(betrag, start, ende, st)

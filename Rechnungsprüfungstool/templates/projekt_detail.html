@@ -13,12 +13,16 @@
   <a class="karte" href="/zahllauf/{{ z.id }}">
     <h3>{{ z.name }}</h3>
     <p class="meta">{{ z.typ }} · {{ z.created_at }}</p>
-    <p>{{ z.s.anzahl }} Rechnungen · brutto {{ "%.2f"|format(z.s.brutto) }} € · netto {{ "%.2f"|format(z.s.netto) }} €</p>
-    <p class="ampel-zeile">
-      <span class="ampel ampel-rot">rot {{ "%.2f"|format(z.s.rot) }} €</span>
-      <span class="ampel ampel-gelb">gelb {{ "%.2f"|format(z.s.gelb) }} €</span>
-      <span class="ampel ampel-gruen">grün {{ "%.2f"|format(z.s.gruen) }} €</span>
-    </p>
+    <div class="zl-betraege">
+      <p>{{ z.s.anzahl }} Rechnungen</p>
+      <p>brutto: {{ "%.2f"|format(z.s.brutto) }} €</p>
+      <p>netto (zahlbar): {{ "%.2f"|format(z.s.netto) }} €</p>
+      <p class="ampel-zeile">
+        <span class="ampel ampel-rot">rot: {{ "%.2f"|format(z.s.rot) }} €</span>
+        <span class="ampel ampel-gelb">gelb: {{ "%.2f"|format(z.s.gelb) }} €</span>
+        <span class="ampel ampel-gruen">grün: {{ "%.2f"|format(z.s.gruen) }} €</span>
+      </p>
+    </div>
     {% if z.ampeln.in_verarbeitung %}<p class="ampel-zeile"><span class="ampel ampel-in_verarbeitung">in Arbeit {{ z.ampeln.in_verarbeitung }}</span></p>{% endif %}
   </a>
   {% endfor %}
