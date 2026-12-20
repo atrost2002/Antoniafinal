@@ -326,6 +326,26 @@ def verarbeite_upload(zid, dateinamen, projekt_id):
     threading.Thread(target=_run, daemon=True).start()
 
 
+@app.post("/zahllauf/{zid}/abschliessen")
+def zahllauf_abschliessen(zid: int, auth=Depends(check_auth)):
+    """Zahllauf abschließen — nur wenn alle Rechnungen bearbeitet (freigegeben/nicht freigegeben/abzugrenzen)."""
+    z = db.get_zahllauf(zid)
+    rechnungen = db.list_rechnungen(zid)
+    ungeprueft = [r for r in rechnungen if r.get("status") in UNGEPRUEFTE_STATUS]
+    if ungeprueft:
+        return RedirectResponse(f"/zahllauf/{zid}", status_code=303)
+    from datetime import datetime
+    db.update_zahllauf(zid, abgeschlossen=1, abgeschlossen_am=datetime.now().strftime("%Y-%m-%d %H:%M:%S"))
+    return RedirectResponse(f"/projekt/{z['projekt_id']}", status_code=303)
+
+
+@app.post("/zahllauf/{zid}/wieder_oeffnen")
+def zahllauf_wieder_oeffnen(zid: int, auth=Depends(check_auth)):
+    z = db.get_zahllauf(zid)
+    db.update_zahllauf(zid, abgeschlossen=0, abgeschlossen_am=None)
+    return RedirectResponse(f"/projekt/{z['projekt_id']}", status_code=303)
+
+
 @app.post("/zahllauf/{zid}/upload")
 async def upload(zid: int, files: list[UploadFile] = File(...), auth=Depends(check_auth)):
     ziel_dir = os.path.join(UPLOAD_DIR, str(zid))
@@ -609,6 +629,10 @@ def _zahllauf_summen(recs):
         pred = (lambda f: lambda r: r.get("ampel") == f)(f)
         out[f] = s("gesamtbetrag", pred)
         out[f + "_netto"] = netto(pred)
+    frei = (lambda r: r.get("status") == "freigegeben")
+    out["frei_brutto"] = s("gesamtbetrag", frei)
+    out["frei_netto"] = netto(frei)
+    out["offen"] = sum(1 for r in recs if r.get("status") in UNGEPRUEFTE_STATUS)
     return out
 
 
@@ -636,5 +660,7 @@ def export_xlsx(request: Request, zid: int, auth=Depends(check_auth)):
             "gesamt": len(rechnungen)}, status_code=409)
     out = os.path.join(UPLOAD_DIR, f"export_zahllauf_{zid}.xlsx")
     export_mod.export_zahllauf_xlsx(rechnungen, projekt, z, out)
+    from datetime import datetime
+    db.update_zahllauf(zid, export_am=datetime.now().strftime("%Y-%m-%d %H:%M:%S"))
     return FileResponse(out, media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                         filename=f"{z['name'] or 'zahllauf'}.xlsx")

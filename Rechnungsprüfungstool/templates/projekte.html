@@ -25,11 +25,12 @@
       <p class="meta"><strong>Zahlläufe:</strong></p>
       {% for z in p.zahllaeufe %}
       <p class="meta">• <strong>{{ z.name }}</strong> — {{ z.s.anzahl }} Rechnungen ·
-        brutto {{ (z.s.brutto)|de_eur }} · netto {{ (z.s.netto)|de_eur }}</p>
-      <p class="ampel-zeile">
-        <span class="ampel ampel-rot">Insolvenzforderung (nicht freigegeben): brutto {{ (z.s.rot)|de_eur }} · netto {{ (z.s.rot_netto)|de_eur }}</span>
-        <span class="ampel ampel-gelb">Prüffälle: brutto {{ (z.s.gelb)|de_eur }} · netto {{ (z.s.gelb_netto)|de_eur }}</span>
-        <span class="ampel ampel-gruen">freigegeben: brutto {{ (z.s.gruen)|de_eur }} · netto {{ (z.s.gruen_netto)|de_eur }}</span>
+        freigegeben: brutto {{ (z.s.frei_brutto)|de_eur }} · netto {{ (z.s.frei_netto)|de_eur }}
+        {% if z.abgeschlossen %}
+          <span class="badge badge-ok">abgeschlossen{% if z.export_am %} (Excel gezogen {{ z.export_am|de_date }}){% endif %}</span>
+        {% else %}
+          <span class="badge badge-offen">offen{% if z.s.offen > 0 %} ({{ z.s.offen }} ungeprüft){% endif %}</span>
+        {% endif %}
       </p>
       {% endfor %}
     </div>

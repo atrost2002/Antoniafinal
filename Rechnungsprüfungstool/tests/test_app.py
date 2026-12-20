@@ -235,3 +235,26 @@ def test_freigeben_rot_wird_gruen():
     client.post(f"/rechnung/{rid}/nicht_freigeben", auth=AUTH, follow_redirects=False)
     r2 = db.get_rechnung(rid)
     assert r2["status"] == "nicht_freigegeben" and r2["ampel"] == "rot"
+
+
+def test_zahllauf_abschliessen_und_export_am():
+    pid = db.create_projekt("Abschluss-Test", "2026-10-09")
+    zid = db.create_zahllauf(pid, "ZL Abschluss", "einzelne_pdfs")
+    r1 = db.insert_rechnung(zid, "a.pdf", {"status": "offen", "ampel": "gruen", "gesamtbetrag": 100.0})
+    r2 = db.insert_rechnung(zid, "b.pdf", {"status": "offen", "ampel": "rot", "gesamtbetrag": 50.0, "nettobetrag": 42.0})
+    # noch ungeprueft -> abschliessen wirkungslos
+    client.post(f"/zahllauf/{zid}/abschliessen", auth=AUTH, follow_redirects=False)
+    assert db.get_zahllauf(zid)["abgeschlossen"] == 0
+    # alle bearbeiten
+    client.post(f"/rechnung/{r1}/freigeben", auth=AUTH, follow_redirects=False)
+    client.post(f"/rechnung/{r2}/nicht_freigeben", auth=AUTH, follow_redirects=False)
+    resp = client.post(f"/zahllauf/{zid}/abschliessen", auth=AUTH, follow_redirects=False)
+    z = db.get_zahllauf(zid)
+    assert z["abgeschlossen"] == 1 and z["abgeschlossen_am"]
+    # Summen: freigegeben brutto/netto nur r1
+    s = app_mod._zahllauf_summen(db.list_rechnungen(zid))
+    assert s["frei_brutto"] == 100.0 and s["frei_netto"] == 100.0 and s["offen"] == 0
+    # Excel-Export setzt export_am
+    resp = client.get(f"/zahllauf/{zid}/export.xlsx", auth=AUTH)
+    assert resp.status_code == 200
+    assert db.get_zahllauf(zid)["export_am"]

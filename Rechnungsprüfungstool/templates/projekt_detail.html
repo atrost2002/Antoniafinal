@@ -16,8 +16,11 @@
 <div class="karten">
   {% for z in zahllaeufe %}
   <a class="karte" href="/zahllauf/{{ z.id }}">
-    <h3>{{ z.name }}</h3>
-    <p class="meta">{{ z.typ }} · {{ z.created_at }}</p>
+    <h3>{{ z.name }}
+      {% if z.abgeschlossen %}<span class="badge badge-ok">abgeschlossen</span>
+      {% else %}<span class="badge badge-offen">offen</span>{% endif %}
+    </h3>
+    <p class="meta">{{ z.typ }} · {{ z.created_at|de_date }}</p>
     <div class="zl-betraege">
       <p>{{ z.s.anzahl }} Rechnungen</p>
       <p>brutto: {{ (z.s.brutto)|de_eur }}</p>

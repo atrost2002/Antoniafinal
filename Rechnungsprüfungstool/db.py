@@ -65,6 +65,13 @@ def _migriere(path=None):
             c.execute("ALTER TABLE rechnung ADD COLUMN nettobetrag REAL")
         if "mwst" not in spalten:
             c.execute("ALTER TABLE rechnung ADD COLUMN mwst REAL")
+        z_spalten = {r[1] for r in c.execute("PRAGMA table_info(zahllauf)").fetchall()}
+        if "abgeschlossen" not in z_spalten:
+            c.execute("ALTER TABLE zahllauf ADD COLUMN abgeschlossen INTEGER NOT NULL DEFAULT 0")
+        if "abgeschlossen_am" not in z_spalten:
+            c.execute("ALTER TABLE zahllauf ADD COLUMN abgeschlossen_am TEXT")
+        if "export_am" not in z_spalten:
+            c.execute("ALTER TABLE zahllauf ADD COLUMN export_am TEXT")
 
 RECHNUNG_FELDER = [
     "seitenanzahl", "rechnungsnummer", "rechnungsdatum", "leistungsdatum_text",
@@ -128,12 +135,19 @@ def update_projekt(pid, felder, path=None):
         c.execute(f"UPDATE projekt SET {','.join(sets)} WHERE id=?", args)
 
 
-def update_zahllauf(zid, name=None, typ=None, path=None):
+def update_zahllauf(zid, name=None, typ=None, abgeschlossen=None, abgeschlossen_am=None,
+                    export_am=None, path=None):
     sets, args = [], []
     if name is not None:
         sets.append("name=?"); args.append(name)
     if typ is not None:
         sets.append("typ=?"); args.append(typ)
+    if abgeschlossen is not None:
+        sets.append("abgeschlossen=?"); args.append(abgeschlossen)
+    if abgeschlossen_am is not None:
+        sets.append("abgeschlossen_am=?"); args.append(abgeschlossen_am)
+    if export_am is not None:
+        sets.append("export_am=?"); args.append(export_am)
     if not sets:
         return
     args.append(zid)

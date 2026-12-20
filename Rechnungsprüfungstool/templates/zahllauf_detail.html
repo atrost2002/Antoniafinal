@@ -36,9 +36,21 @@
 <p>
   <a class="btn" href="/zahllauf/{{ zahllauf.id }}/dateien">Dateien durchklicken &amp; prüfen</a>
   {% if ungeprueft > 0 %}
-  <span class="export-hinweis">Excel-Export erst möglich, wenn alle {{ ungeprueft }} offenen Anmerkungen geprüft wurden</span>
+  <span class="export-hinweis">Excel-Export &amp; Abschluss erst möglich, wenn alle {{ ungeprueft }} offenen Anmerkungen geprüft wurden</span>
   {% else %}
   <a class="btn-export" href="/zahllauf/{{ zahllauf.id }}/export.xlsx">Excel-Export herunterladen</a>
+  {% endif %}
+  {% if zahllauf.abgeschlossen %}
+  <span class="badge badge-ok">Zahllauf abgeschlossen{% if zahllauf.abgeschlossen_am %} am {{ zahllauf.abgeschlossen_am|de_date }}{% endif %}{% if zahllauf.export_am %} · Excel gezogen {{ zahllauf.export_am|de_date }}{% endif %}</span>
+  <form method="post" action="/zahllauf/{{ zahllauf.id }}/wieder_oeffnen" style="display:inline">
+    <button class="btn" type="submit">wieder öffnen</button>
+  </form>
+  {% elif ungeprueft == 0 and rechnungen|length > 0 %}
+  <form method="post" action="/zahllauf/{{ zahllauf.id }}/abschliessen" style="display:inline">
+    <button class="btn btn-ok" type="submit">Zahllauf abschließen</button>
+  </form>
+  {% else %}
+  <span class="badge badge-offen">offen</span>
   {% endif %}
 </p>
 
