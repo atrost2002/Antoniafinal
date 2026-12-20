@@ -5,6 +5,12 @@
 <p><a href="/zahllauf/{{ zahllauf.id }}">← Zurück zur Übersicht / Review</a> · Projekt: {{ projekt.name }}
    {% if in_arbeit %}· <em>Seite lädt alle 5 s neu, bis die KI fertig ist…</em>{% endif %}</p>
 
+<form method="post" action="/zahllauf/{{ zahllauf.id }}/upload" enctype="multipart/form-data" class="form-karte" style="max-width:none; display:flex; gap:10px; align-items:center;">
+  <strong>Weitere Rechnungen ergänzen:</strong>
+  <input type="file" name="files" accept=".pdf,.png,.jpg,.jpeg,.webp,.tif" multiple required>
+  <button type="submit">Hochladen</button>
+</form>
+
 <div class="fortschritt">
   <strong>{{ fortschritt.freigegeben }} von {{ fortschritt.gesamt }} Belegen freigegeben</strong>
   <div class="balken"><div class="balken-füllung" style="width: {{ (100 * fortschritt.freigegeben / fortschritt.gesamt) if fortschritt.gesamt else 0 }}%"></div></div>
