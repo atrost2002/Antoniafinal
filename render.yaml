@@ -1,0 +1,25 @@
+# Render-Blueprint: Web Service "rechnungspruefungstool" (gratis, dauerhaft online)
+# Deploy: render.com -> New + -> Blueprint -> dieses Repo waehlen -> Apply.
+# Danach im Dashboard unter Environment das Secret MISTRAL_API_KEY eintragen
+# (Wert aus ~/.vibe/.env im Codespace kopieren — niemals committen!).
+services:
+  - type: web
+    name: rechnungspruefungstool
+    runtime: python
+    repo: https://github.com/atrost2002/Antoniafinal
+    branch: main
+    rootDir: Rechnungsprüfungstool
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: python3 -m uvicorn app:app --host 0.0.0.0 --port $PORT
+    disk:
+      name: data
+      mountPath: /data
+      sizeGB: 1
+    envVars:
+      - key: RECHNUNGSTOOL_PASSWORD
+        value: vibe-test-2026
+      - key: RECHNUNGSTOOL_DB
+        value: /data/rechnungspruefung.db
+      - key: MISTRAL_API_KEY
+        sync: false  # Secret manuell im Render-Dashboard setzen!
