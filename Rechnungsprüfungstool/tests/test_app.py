@@ -221,3 +221,17 @@ def test_bestellung_ignoriert_lieferung_zaehlt():
           "gesamtbetrag": 500.0, "anmerkung": ""}
     erg2 = appmod.pruefe_rechnung(projekt, f2)
     assert erg2["leistungs_start"] == "2026-10-18" and erg2["ampel"] == "gruen"
+
+
+def test_freigeben_rot_wird_gruen():
+    pid = db.create_projekt("Rot-zu-gruen", "2026-10-09")
+    zid = db.create_zahllauf(pid, "ZL", "einzelne_pdfs")
+    rid = db.insert_rechnung(zid, "rot.pdf", {"status": "offen", "ampel": "rot", "gesamtbetrag": 99.0})
+    resp = client.post(f"/rechnung/{rid}/freigeben", auth=AUTH, follow_redirects=False)
+    assert resp.status_code == 303
+    r = db.get_rechnung(rid)
+    assert r["status"] == "freigegeben" and r["ampel"] == "gruen"
+    # nicht_freigeben macht wieder rot
+    client.post(f"/rechnung/{rid}/nicht_freigeben", auth=AUTH, follow_redirects=False)
+    r2 = db.get_rechnung(rid)
+    assert r2["status"] == "nicht_freigegeben" and r2["ampel"] == "rot"

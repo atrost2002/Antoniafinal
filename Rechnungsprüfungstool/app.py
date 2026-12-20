@@ -498,10 +498,8 @@ def rechnung_datei(rid: int, auth=Depends(check_auth)):
 @app.post("/rechnung/{rid}/freigeben")
 def freigeben(rid: int, auth=Depends(check_auth)):
     r = db.get_rechnung(rid)
-    felder = {}
-    if r.get("ampel") == "gelb":
-        felder["ampel"] = "gruen"  # gelb + freigegeben -> gruen
-    db.update_review(rid, "freigegeben", felder=felder or None)
+    # freigegeben -> immer gruen (egal ob vorher rot/gelb/gruen)
+    db.update_review(rid, "freigegeben", felder={"ampel": "gruen"})
     return _redirect_naechste_rechnung(r)
 
 
