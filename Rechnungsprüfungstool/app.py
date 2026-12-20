@@ -105,6 +105,7 @@ def pruefe_rechnung(projekt, f):
         "leistungstage_vor_stichtag": ab["n_pre"],
         "gesamtbetrag": betrag,
         "nettobetrag": f.get("nettobetrag"),
+        "mwst": f.get("mwst"),
         "betrag_insolvenzforderung": ab["betrag_insolvenzforderung"],
         "betrag_zahhlbar": ab["betrag_zahhlbar"],
         "ampel": farbe,
@@ -490,18 +491,27 @@ def review(rid: int, status: str = Form(...),
 UNGEPRUEFTE_STATUS = ("offen", "in_verarbeitung", "manuelle_pruefung")
 
 
+def _netto_eff(r):
+    """Netto pro Rechnung: Nettobetrag, sonst Brutto minus MwSt, sonst Brutto."""
+    if r.get("nettobetrag") is not None:
+        return r["nettobetrag"]
+    if r.get("mwst") is not None and r.get("gesamtbetrag") is not None:
+        return round(r["gesamtbetrag"] - r["mwst"], 2)
+    return r.get("gesamtbetrag") or 0
+
+
 def _zahllauf_summen(recs):
-    """Summen pro Zahllauf: brutto/netto und pro Ampel."""
+    """Summen pro Zahllauf: brutto/netto gesamt und pro Ampel (brutto+netto)."""
     def s(key, pred=lambda r: True):
         return round(sum(r.get(key) or 0 for r in recs if pred(r)), 2)
-    return {
-        "anzahl": len(recs),
-        "brutto": s("gesamtbetrag"),
-        "netto": round(sum(r.get("nettobetrag") or r.get("gesamtbetrag") or 0 for r in recs), 2),
-        "rot": s("gesamtbetrag", lambda r: r.get("ampel") == "rot"),
-        "gelb": s("gesamtbetrag", lambda r: r.get("ampel") == "gelb"),
-        "gruen": s("gesamtbetrag", lambda r: r.get("ampel") == "gruen"),
-    }
+    def netto(pred=lambda r: True):
+        return round(sum(_netto_eff(r) for r in recs if pred(r)), 2)
+    out = {"anzahl": len(recs), "brutto": s("gesamtbetrag"), "netto": netto()}
+    for f in ("rot", "gelb", "gruen"):
+        pred = (lambda f: lambda r: r.get("ampel") == f)(f)
+        out[f] = s("gesamtbetrag", pred)
+        out[f + "_netto"] = netto(pred)
+    return out
 
 
 def fortschritt(rechnungen):

@@ -63,11 +63,13 @@ def _migriere(path=None):
             c.execute("ALTER TABLE projekt ADD COLUMN archiviert INTEGER NOT NULL DEFAULT 0")
         if "nettobetrag" not in spalten:
             c.execute("ALTER TABLE rechnung ADD COLUMN nettobetrag REAL")
+        if "mwst" not in spalten:
+            c.execute("ALTER TABLE rechnung ADD COLUMN mwst REAL")
 
 RECHNUNG_FELDER = [
     "seitenanzahl", "rechnungsnummer", "rechnungsdatum", "leistungsdatum_text",
     "leistungs_start", "leistungs_ende", "leistungstage_gesamt",
-    "leistungstage_vor_stichtag", "gesamtbetrag", "nettobetrag", "betrag_insolvenzforderung",
+    "leistungstage_vor_stichtag", "gesamtbetrag", "nettobetrag", "mwst", "betrag_insolvenzforderung",
     "betrag_zahhlbar", "ampel", "ki_anmerkung",
 ]
 

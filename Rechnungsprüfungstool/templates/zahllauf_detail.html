@@ -15,22 +15,22 @@
     nicht freigegeben: {{ "%.2f"|format(fortschritt.summe_nicht_freigegeben) }} €</span>
 </div>
 <table>
-  <tr><th> Ampel </th><th>Anzahl</th><th>Brutto gesamt</th><th>davon Insolvenzforderung</th><th>Netto zahlbar</th></tr>
+  <tr><th> Ampel </th><th>Anzahl</th><th>Brutto</th><th>Netto</th><th>davon Insolvenzforderung</th></tr>
   {% for farbe in ["rot", "gelb", "gruen", "in_verarbeitung"] %}
   <tr>
-    <td><span class="ampel ampel-{{ farbe }}">{{ farbe }}</span></td>
+    <td><span class="ampel ampel-{{ farbe }}">{{ {'rot': 'Insolvenzforderung (nicht freigegeben)', 'gelb': 'Prüffälle', 'gruen': 'freigegeben', 'in_verarbeitung': 'in Verarbeitung'}.get(farbe, farbe) }}</span></td>
     <td>{{ summen[farbe].anzahl }}</td>
     <td>{{ "%.2f"|format(summen[farbe].gesamt) }} €</td>
-    <td>{{ "%.2f"|format(summen[farbe].insolvenz) }} €</td>
     <td>{{ "%.2f"|format(summen[farbe].netto) }} €</td>
+    <td>{{ "%.2f"|format(summen[farbe].insolvenz) }} €</td>
   </tr>
   {% endfor %}
 </table>
 <div class="legende">
   <h3 style="margin:0 0 8px">Legende (Ampel)</h3>
-  <p style="margin:3px 0"><span class="ampel ampel-rot">rot</span> Insolvenzforderung — Leistungsdatum vor Stichtag (ggf. taggenaue Abgrenzung), darf nicht gezahlt werden</p>
-  <p style="margin:3px 0"><span class="ampel ampel-gelb">gelb</span> Prüffall — nicht eindeutig zuordenbar / Widerspruch / Duplikat</p>
-  <p style="margin:3px 0"><span class="ampel ampel-gruen">grün</span> eindeutig laufendes Verfahren — Leistungsdatum im Zeitraum ab Stichtag bis heute</p>
+  <p style="margin:3px 0"><span class="ampel ampel-rot">Insolvenzforderung (nicht freigegeben)</span> — Leistungsdatum vor Stichtag (ggf. taggenaue Abgrenzung), darf nicht gezahlt werden</p>
+  <p style="margin:3px 0"><span class="ampel ampel-gelb">Prüffälle</span> — nicht eindeutig zuordenbar / Widerspruch / Duplikat</p>
+  <p style="margin:3px 0"><span class="ampel ampel-gruen">freigegeben</span> eindeutig laufendes Verfahren — Leistungsdatum im Zeitraum ab Stichtag bis heute</p>
   <p style="margin:3px 0"><span class="ampel ampel-in_verarbeitung">in Verarbeitung</span> KI liest die Datei gerade</p>
 </div>
 <p>

@@ -23,9 +23,9 @@
       <p>brutto: {{ "%.2f"|format(z.s.brutto) }} €</p>
       <p>netto (zahlbar): {{ "%.2f"|format(z.s.netto) }} €</p>
       <p class="ampel-zeile">
-        <span class="ampel ampel-rot">rot: {{ "%.2f"|format(z.s.rot) }} €</span>
-        <span class="ampel ampel-gelb">gelb: {{ "%.2f"|format(z.s.gelb) }} €</span>
-        <span class="ampel ampel-gruen">grün: {{ "%.2f"|format(z.s.gruen) }} €</span>
+        <span class="ampel ampel-rot">Insolvenzforderung (nicht freigegeben): brutto {{ "%.2f"|format(z.s.rot) }} € · netto {{ "%.2f"|format(z.s.rot_netto) }} €</span>
+        <span class="ampel ampel-gelb">Prüffälle: brutto {{ "%.2f"|format(z.s.gelb) }} € · netto {{ "%.2f"|format(z.s.gelb_netto) }} €</span>
+        <span class="ampel ampel-gruen">freigegeben: brutto {{ "%.2f"|format(z.s.gruen) }} € · netto {{ "%.2f"|format(z.s.gruen_netto) }} €</span>
       </p>
     </div>
     {% if z.ampeln.in_verarbeitung %}<p class="ampel-zeile"><span class="ampel ampel-in_verarbeitung">in Arbeit {{ z.ampeln.in_verarbeitung }}</span></p>{% endif %}

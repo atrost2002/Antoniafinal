@@ -22,9 +22,9 @@
 <div class="filter-leiste">
   <span>Filter:</span>
   <a class="filter {% if ampel == 'alle' %}aktiv{% endif %}" href="/zahllauf/{{ zahllauf.id }}/dateien">alle ({{ counts.alle }})</a>
-  <a class="filter ampel-rot {% if ampel == 'rot' %}aktiv{% endif %}" href="/zahllauf/{{ zahllauf.id }}/dateien?ampel=rot">rot ({{ counts.rot }})</a>
-  <a class="filter ampel-gelb {% if ampel == 'gelb' %}aktiv{% endif %}" href="/zahllauf/{{ zahllauf.id }}/dateien?ampel=gelb">gelb ({{ counts.gelb }})</a>
-  <a class="filter ampel-gruen {% if ampel == 'gruen' %}aktiv{% endif %}" href="/zahllauf/{{ zahllauf.id }}/dateien?ampel=gruen">grün ({{ counts.gruen }})</a>
+  <a class="filter ampel-rot {% if ampel == 'rot' %}aktiv{% endif %}" href="/zahllauf/{{ zahllauf.id }}/dateien?ampel=rot">Insolvenzforderung ({{ counts.rot }})</a>
+  <a class="filter ampel-gelb {% if ampel == 'gelb' %}aktiv{% endif %}" href="/zahllauf/{{ zahllauf.id }}/dateien?ampel=gelb">Prüffälle ({{ counts.gelb }})</a>
+  <a class="filter ampel-gruen {% if ampel == 'gruen' %}aktiv{% endif %}" href="/zahllauf/{{ zahllauf.id }}/dateien?ampel=gruen">freigegeben ({{ counts.gruen }})</a>
   <a class="filter ampel-in_verarbeitung {% if ampel == 'in_verarbeitung' %}aktiv{% endif %}" href="/zahllauf/{{ zahllauf.id }}/dateien?ampel=in_verarbeitung">in Verarbeitung ({{ counts.in_verarbeitung }})</a>
 </div>
 
@@ -34,7 +34,7 @@
     {% set farbe = r.ampel or 'in_verarbeitung' %}
     <a class="datei-eintrag {% if selected and selected.id == r.id %}aktiv{% endif %}" href="/zahllauf/{{ zahllauf.id }}/dateien?ampel={{ ampel }}&rid={{ r.id }}">
       <strong>{{ r.dateiname }}</strong>
-      <span class="ampel ampel-{{ farbe }}">{{ farbe }}</span>
+      <span class="ampel ampel-{{ farbe }}">{{ {'rot': 'Insolvenzforderung (nicht freigegeben)', 'gelb': 'Prüffälle', 'gruen': 'freigegeben', 'in_verarbeitung': 'in Verarbeitung'}.get(farbe, farbe) }}</span>
       <span class="badge">{{ r.status }}</span>
       <span class="meta">{{ r.rechnungsnummer or "–" }}</span>
     </a>
@@ -49,7 +49,7 @@
     {% set farbe = r.ampel or 'in_verarbeitung' %}
     <div class="karte-kopf ampel-kopf-{{ farbe }} detail-kopf">
       <strong>{{ r.dateiname }}</strong>
-      <span class="ampel ampel-{{ farbe }}">{{ farbe }}</span>
+      <span class="ampel ampel-{{ farbe }}">{{ {'rot': 'Insolvenzforderung (nicht freigegeben)', 'gelb': 'Prüffälle', 'gruen': 'freigegeben', 'in_verarbeitung': 'in Verarbeitung'}.get(farbe, farbe) }}</span>
       <span class="badge">{{ r.status }}</span>
       {% if farbe == 'rot' %}<span class="pruef-pflicht">manuelle Prüfung + Freigabe erforderlich</span>{% endif %}
     </div>
